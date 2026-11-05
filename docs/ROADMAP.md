@@ -85,7 +85,7 @@ local ni de los secretos de GitHub.
 - ✅ Login con correo + contraseña, sesión larga ("recordarme"), sin pantalla de registro. Falta desactivar el registro en el panel de Supabase (Authentication → Sign In / Providers → "Allow new users to sign up")
 - ⬜ Script local `scripts/migrate.ts`: GEDCOM → Supabase, idempotente por `_UID`
   (se puede repetir sin duplicar)
-- ⬜ Acción programada (GitHub Actions, cada 3 días) que hace una consulta liviana
+- ✅ Acción programada (`.github/workflows/keepalive.yml`, cada 3 días) que llama a `public.ping()`
   para que el proyecto gratuito no se pause
 - ⬜ Respaldo semanal: exportar a GEDCOM y guardar en un bucket privado (y copia
   descargable por el dueño desde la app)

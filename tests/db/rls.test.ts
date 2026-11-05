@@ -100,6 +100,9 @@ describe('S-06 usuario anónimo', () => {
   it.each([...tables, ...views])('no lee %s', async (name) => {
     await expect(as(null, (q) => q(`select * from public.${name}`), 'anon')).rejects.toThrow(/permission denied/);
   });
+  it('solo puede llamar a ping() (latido del keepalive), que no expone datos', async () => {
+    expect(await as(null, (q) => q(`select public.ping() as r`), 'anon')).toEqual([{ r: 'ok' }]);
+  });
   it('no puede ejecutar las funciones de apoyo', async () => {
     await expect(as(null, (q) => q(`select public.refresh_living('${T1}')`), 'anon')).rejects.toThrow(/permission denied/);
     await expect(as(null, (q) => q(`select public.my_role('${T1}')`), 'anon')).rejects.toThrow(/permission denied/);
