@@ -126,8 +126,8 @@
     <button onclick={() => app.zoom(0.1)} aria-label="Letra más grande">A+</button>
     {#if app.status === 'ready'}
       <button onclick={() => fileInput?.click()} title="Reemplazar con otro archivo GEDCOM">Importar…</button>
-      <button onclick={() => app.tree && downloadGedcom(app.tree)} title="Descarga una copia de todo el árbol en formato GEDCOM">Exportar GEDCOM</button>
-      <button onclick={forget} title="Borra la copia guardada en este navegador">Borrar copia local</button>
+      <button onclick={() => app.tree && downloadGedcom(app.tree)} title="Descargar una copia de todo el árbol en formato GEDCOM">Exportar GEDCOM</button>
+      <button onclick={forget} title="Borrar la copia guardada en este navegador">Borrar copia local</button>
     {/if}
     {#if AUTH_REQUIRED}
       <span class="who" title="Sesión iniciada">{auth.email}</span>
