@@ -15,6 +15,7 @@ import {
   setEvent,
   sortChildren,
   unlinkChild,
+  unlinkSpouse,
 } from '../src/lib/model/edit';
 import type { TreeData } from '../src/lib/model/types';
 
@@ -160,6 +161,43 @@ describe('operaciones', () => {
     unlinkChild(tx, famId, kid);
     tx.commit();
     expect(t.families.has(famId)).toBe(false);
+    assertConsistent(t);
+  });
+
+  it('quitar o eliminar a un hermano conserva la familia de un progenitor con su hijo', () => {
+    const f2 = rin(1).parents[0]!.familyId;
+    const kept = { husbandId: rin(4).id, childIds: [rin(1).id] };
+    const addSibling = () => {
+      const tx = new EditTx(t, 'hermano');
+      const sib = addPerson(tx);
+      linkChild(tx, sib, rin(4).id, f2);
+      tx.commit();
+      return sib;
+    };
+
+    let tx = new EditTx(t, 'quitar');
+    unlinkChild(tx, f2, addSibling());
+    tx.commit();
+    expect(t.families.get(f2)).toMatchObject(kept);
+    assertConsistent(t);
+
+    tx = new EditTx(t, 'eliminar');
+    deletePerson(tx, addSibling());
+    const deletion = tx.commit();
+    expect(t.families.get(f2)).toMatchObject(kept);
+    assertConsistent(t);
+
+    applyState(t, invert(deletion, 'deshacer').after);
+    expect(t.families.get(f2)!.childIds).toHaveLength(2);
+    assertConsistent(t);
+  });
+
+  it('quitar a un cónyuge conserva al otro con el hijo', () => {
+    const f1 = rin(1).spouseFamilies[0]!;
+    const tx = new EditTx(t, 'quitar');
+    unlinkSpouse(tx, f1, rin(2).id);
+    tx.commit();
+    expect(t.families.get(f1)).toMatchObject({ husbandId: rin(1).id, childIds: [rin(3).id] });
     assertConsistent(t);
   });
 
