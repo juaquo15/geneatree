@@ -161,6 +161,13 @@ describe('exportGedcom', () => {
     expectSame(t, back);
   });
 
+  it('ids tomados del xref sin _UID sobreviven la ida y vuelta', () => {
+    const tree = importGedcom(
+      ['0 HEAD', '0 @P1@ INDI', '1 NAME Ana /Uno/', '1 FAMS @FAM7@', '0 @FAM7@ FAM', '1 WIFE @P1@', '0 TRLR'].join('\r\n'),
+    );
+    expectSame(tree, roundTrip(tree).back);
+  });
+
   it('persona sin nombre sigue teniendo NAME primario', () => {
     const p = person(1, { altNames: [{ type: 'NAME', value: 'Otro' }] });
     expectSame(treeOf([p]), roundTrip(treeOf([p])).back);
