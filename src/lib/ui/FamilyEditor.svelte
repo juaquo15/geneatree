@@ -13,8 +13,8 @@
   let { familyId }: Props = $props();
 
   // La familia puede cambiar mientras el diálogo está abierto (ordenar hijos).
-  const fam = $derived(app.tree!.families.get(familyId));
   const t = $derived(app.tree!);
+  const fam = $derived(t.families.get(familyId));
   const initial = untrack(() => app.tree!.families.get(familyId)!);
   const ev = (type: string) => initial.events.find((e) => e.type === type);
 
@@ -37,15 +37,8 @@
     close();
   }
 
-  function removeSpouse(id: string) {
-    const name = fullName(getPerson(t, id));
-    app.edit(`Quitar a ${name} de la familia`, (tx) => unlinkSpouse(tx, familyId, id));
-    if (!app.tree!.families.has(familyId)) close();
-  }
-
-  function removeChild(id: string) {
-    const name = fullName(getPerson(t, id));
-    app.edit(`Quitar a ${name} de los hijos`, (tx) => unlinkChild(tx, familyId, id));
+  function unlink(id: string, from: string, fn: typeof unlinkSpouse) {
+    app.edit(`Quitar a ${fullName(getPerson(t, id))} ${from}`, (tx) => fn(tx, familyId, id));
     if (!app.tree!.families.has(familyId)) close();
   }
 
@@ -78,7 +71,7 @@
         {#if s}
           <li>
             <span>{fullName(s)}</span>
-            <button type="button" class="btn" onclick={() => removeSpouse(s.id)}>Quitar de esta familia</button>
+            <button type="button" class="btn" onclick={() => unlink(s.id, 'de la familia', unlinkSpouse)}>Quitar de esta familia</button>
           </li>
         {/if}
       {/each}
@@ -98,7 +91,7 @@
           <span class="actions">
             <button type="button" class="btn" disabled={i === 0} aria-label="Subir" onclick={() => app.edit('Mover hijo', (tx) => moveChild(tx, familyId, id, -1))}>↑</button>
             <button type="button" class="btn" disabled={i === fam.childIds.length - 1} aria-label="Bajar" onclick={() => app.edit('Mover hijo', (tx) => moveChild(tx, familyId, id, 1))}>↓</button>
-            <button type="button" class="btn" onclick={() => removeChild(id)}>Quitar</button>
+            <button type="button" class="btn" onclick={() => unlink(id, 'de los hijos', unlinkChild)}>Quitar</button>
           </span>
         </li>
       {:else}
