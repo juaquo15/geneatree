@@ -21,6 +21,9 @@ coverage/
 !.env.example
 supabase/.temp/
 
+# Skills de agentes instaladas con `npx skills add`
+.agents/
+
 # Editor / SO
 .DS_Store
 Thumbs.db
