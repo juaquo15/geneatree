@@ -106,7 +106,7 @@ function nameNodes(p: Person): RawNode[] {
 function changedNode(changedAt: string | undefined): Kid {
   if (changedAt === undefined) return undefined;
   const m = /^(.*\S)\s+(\d{1,2}:\d{2}(?::\d{2})?)$/.exec(changedAt);
-  return node('CHAN', '', [node('DATE', m ? m[1]! : changedAt, [m && node('TIME', m[2]!)])]);
+  return node('CHAN', '', [node('DATE', m ? m[1]! : changedAt, [m ? node('TIME', m[2]!) : undefined])]);
 }
 
 interface Xref {

@@ -5,6 +5,7 @@
   import { AUTH_REQUIRED } from './lib/auth/client';
   import LoginScreen from './lib/ui/LoginScreen.svelte';
   import { clearTree } from './lib/store/persist';
+  import { downloadGedcom } from './lib/store/download';
   import { spouseFamilies, parentFamily } from './lib/model/tree';
   import { unparsedDates } from './lib/model/review';
   import FamilyView from './lib/ui/FamilyView.svelte';
@@ -144,6 +145,7 @@
     <button onclick={() => app.zoom(0.1)} aria-label="Letra más grande">A+</button>
     {#if app.status === 'ready'}
       <button onclick={() => fileInput?.click()} title="Reemplazar con otro archivo GEDCOM">Importar…</button>
+      <button onclick={() => app.tree && downloadGedcom(app.tree)} title="Descarga una copia de todo el árbol en formato GEDCOM">Exportar GEDCOM</button>
       <button onclick={forget} title="Borra la copia guardada en este navegador">Borrar copia local</button>
     {/if}
     {#if AUTH_REQUIRED}
