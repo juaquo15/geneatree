@@ -24,16 +24,13 @@ const ROMAN: Record<string, number> = {
 };
 
 const QUALIFIERS: [RegExp, DateQualifier][] = [
-  [/^(?:alrededor|alredor|alrededpr)(?:\s+de)?\s*/, 'about'],
-  [/^(?:por|pur|hacia|aprox\.?|abt\.?|about|cal|est|ca\.?|circa)\s*/, 'about'],
-  [/^(?:antes)(?:\s+del?)?\s*/, 'before'],
-  [/^(?:bef\.?|before)\s*/, 'before'],
-  [/^(?:despu[eé]s)(?:\s+del?)?\s*/, 'after'],
-  [/^(?:aft\.?|after)\s*/, 'after'],
+  [/^(?:(?:alrededor|alredor|alrededpr)(?:\s+de)?|por|pur|hacia|aprox\.?|abt\.?|about|cal|est|ca\.?|circa)\s*/, 'about'],
+  [/^(?:antes(?:\s+del?)?|bef\.?|before)\s*/, 'before'],
+  [/^(?:despu[eé]s(?:\s+del?)?|aft\.?|after)\s*/, 'after'],
 ];
 
 interface Point {
-  year?: number;
+  year: number;
   month?: number;
   day?: number;
 }
@@ -56,16 +53,15 @@ function parsePoint(s: string): Point | null {
     .replace(/\s+/g, ' ')
     .trim();
   if (!t) return null;
-  const parts = t.split(' ');
-  const p: Point = {};
+  let month: number | undefined;
   const nums: number[] = [];
-  for (const part of parts) {
+  for (const part of t.split(' ')) {
     if (/^\d+$/.test(part)) {
       nums.push(Number(part));
     } else {
       const m = monthFromWord(part);
-      if (m === undefined || p.month !== undefined) return null;
-      p.month = m;
+      if (m === undefined || month !== undefined) return null;
+      month = m;
     }
   }
   // Años dobles "1734/35" o "1856-57": el segundo número corto es parte del mismo año.
@@ -77,19 +73,13 @@ function parsePoint(s: string): Point | null {
   if (nums.length === 0) return null;
   const year = nums.pop()!;
   if (year < 100 || year > 2999) return null;
-  p.year = year;
-  if (nums.length === 1) {
-    const day = nums[0]!;
-    if (p.month === undefined || day < 1 || day > 31) return null;
-    p.day = day;
-  } else if (nums.length > 1) {
-    return null;
-  }
-  return p;
+  if (nums.length > 1) return null;
+  const day = nums[0];
+  if (day !== undefined && (month === undefined || day < 1 || day > 31)) return null;
+  return { year, month, day };
 }
 
-function sortKey(p: Point): number | null {
-  if (p.year === undefined) return null;
+function sortKey(p: Point): number {
   return p.year * 10000 + (p.month ?? 0) * 100 + (p.day ?? 0);
 }
 
@@ -154,22 +144,18 @@ export function parseDate(text: string): ParsedDate {
   }
 
   const p = parsePoint(s);
-  if (!p) return fail;
-  const d: ParsedDate = { text, ok: true, qualifier, sort: sortKey(p) };
-  if (p.year !== undefined) d.year = p.year;
-  if (p.month !== undefined) d.month = p.month;
-  if (p.day !== undefined) d.day = p.day;
-  return d;
+  return p ? withRange(text, qualifier, p) : fail;
 }
 
-function withRange(text: string, qualifier: DateQualifier, a: Point, b: Point): ParsedDate {
-  const d: ParsedDate = { text, ok: true, qualifier, sort: sortKey(a) };
-  if (a.year !== undefined) d.year = a.year;
+function withRange(text: string, qualifier: DateQualifier, a: Point, b?: Point): ParsedDate {
+  const d: ParsedDate = { text, ok: true, qualifier, sort: sortKey(a), year: a.year };
   if (a.month !== undefined) d.month = a.month;
   if (a.day !== undefined) d.day = a.day;
-  if (b.year !== undefined) d.year2 = b.year;
-  if (b.month !== undefined) d.month2 = b.month;
-  if (b.day !== undefined) d.day2 = b.day;
+  if (b) {
+    d.year2 = b.year;
+    if (b.month !== undefined) d.month2 = b.month;
+    if (b.day !== undefined) d.day2 = b.day;
+  }
   return d;
 }
 
