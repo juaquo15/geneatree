@@ -25,7 +25,7 @@ function expectSame(a: TreeData, b: TreeData) {
 }
 
 const person = (rin: number, over: Partial<Person> = {}): Person => ({
-  id: `I${rin}`,
+  id: `i${rin}`,
   rin,
   sex: 'U',
   givenNames: '',
@@ -107,7 +107,7 @@ describe('exportGedcom', () => {
       ],
     });
     const f: Family = {
-      id: 'F1',
+      id: 'f1',
       mrin: 1,
       childIds: [],
       events: [ev('MARR', 'nota'), ev('Evento raro', 'n'), ev('OCCU', 'tal')],

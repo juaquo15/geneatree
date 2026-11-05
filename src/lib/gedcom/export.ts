@@ -122,8 +122,9 @@ export function exportGedcom(tree: TreeData, opts: { now?: Date } = {}): string 
   const familyX = assignXrefs('F', [...tree.families.values()].map((f) => ({ id: f.id, num: f.mrin })));
   const pRef = (id: string) => personX.get(id)?.xref;
   const fRef = (id: string) => familyX.get(id)?.xref;
-  // El importer pasa _UID a minúsculas; PAF lo escribe en mayúsculas.
-  const uid = (id: string, x: Xref, prefix: string): Kid => id !== `${prefix}${x.num}` && node('_UID', id.toUpperCase());
+  // El importer pasa los ids a minúsculas; PAF escribe _UID en mayúsculas.
+  const uid = (id: string, x: Xref, prefix: string): Kid =>
+    id !== `${prefix}${x.num}`.toLowerCase() && node('_UID', id.toUpperCase());
   const ref = (tag: string, xref: string | undefined, kids: Kid[] = []): Kid => xref !== undefined && node(tag, xref, kids);
 
   top(

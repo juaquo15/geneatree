@@ -16,7 +16,7 @@ describe('importGedcom (datos ficticios)', () => {
   it('usa _UID como id estable y el número de registro como RIN', () => {
     const juan = byRin(1);
     expect(juan.id).toBe('aaaa0000000000000000000000000000aaaa');
-    expect(byRin(2).id).toBe('I2');
+    expect(byRin(2).id).toBe('i2');
   });
 
   it('separa apellido paterno, materno, título y sufijo real', () => {

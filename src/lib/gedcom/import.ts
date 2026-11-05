@@ -43,7 +43,8 @@ export function importGedcom(text: string): TreeData {
   for (const r of records) {
     if (!r.xref || (r.tag !== 'INDI' && r.tag !== 'FAM')) continue;
     const uid = childValue(r, '_UID')?.trim();
-    idOf.set(r.xref, uid ? uid.toLowerCase() : r.xref.replace(/@/g, ''));
+    // Siempre en minúsculas: el exportador puede escribir este id como _UID y al volver se lee así.
+    idOf.set(r.xref, (uid || r.xref.replace(/@/g, '')).toLowerCase());
   }
   const ref = (xref: string, from: GedNode): string | undefined => {
     const id = idOf.get(xref.trim());
