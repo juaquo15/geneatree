@@ -1,7 +1,3 @@
-// Motor de edición. Toda modificación pasa por una transacción que guarda el estado
-// "antes" y "después" de cada registro tocado. Con eso se implementan deshacer,
-// historial, papelera y (más adelante) la sincronización.
-
 import type { Family, LifeEvent, Person, Sex, TreeData } from './types';
 import { parseDate } from '../gedcom/dates';
 
@@ -31,7 +27,6 @@ export class EditTx {
     readonly label: string,
   ) {}
 
-  /** Copia editable de una persona (la primera vez guarda el "antes"). */
   person(id: string): Person {
     if (this.ap.has(id)) {
       const p = this.ap.get(id);
@@ -83,7 +78,6 @@ export class EditTx {
     this.af.set(f.id, f);
   }
 
-  /** Restaura un registro tal cual (papelera). */
   restorePerson(p: Person) {
     if (!this.bp.has(p.id)) this.bp.set(p.id, clone(this.tree.people.get(p.id) ?? null));
     this.ap.set(p.id, clone(p));
@@ -118,7 +112,6 @@ export class EditTx {
     return max + 1;
   }
 
-  /** Aplica los cambios al árbol (in situ) y devuelve el registro del cambio. */
   commit(): Change {
     // Lo que se tocó pero quedó igual no es un cambio.
     const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
@@ -147,7 +140,6 @@ export class EditTx {
   }
 }
 
-/** Aplica un estado (before o after de un Change) directamente al árbol. */
 export function applyState(t: TreeData, s: Change['before']): void {
   for (const [id, p] of s.people) {
     if (p) t.people.set(id, clone(p));
@@ -159,13 +151,9 @@ export function applyState(t: TreeData, s: Change['before']): void {
   }
 }
 
-/** Cambio inverso, para deshacer dejando registro en el historial. */
 export function invert(c: Change, label: string): Change {
   return { id: newId(), at: new Date().toISOString(), label, before: c.after, after: c.before };
 }
-
-// ---------------------------------------------------------------------------
-// Operaciones
 
 export interface PersonInit {
   sex?: Sex;
@@ -204,7 +192,6 @@ function newFamily(tx: EditTx): Family {
   return f;
 }
 
-/** Crea, actualiza o elimina (si queda vacío) un evento por tipo. */
 export function setEvent(events: LifeEvent[], type: string, dateText: string, place: string): void {
   const i = events.findIndex((e) => e.type === type);
   const d = dateText.trim();
@@ -305,11 +292,10 @@ export function linkChild(tx: EditTx, childId: string, parentId: string, familyI
   return f.id;
 }
 
-function dropFamilyIfEmpty(tx: EditTx, familyId: string) {
+function dropFamilyIfTrivial(tx: EditTx, familyId: string) {
   const f = tx.peekFamily(familyId);
   if (!f) return;
   const members = [f.husbandId, f.wifeId].filter(Boolean).length + f.childIds.length;
-  // Una familia con un solo miembro y sin datos propios no aporta nada.
   const hasData = f.events.length > 0 || f.notes.trim() !== '' || (f.extra?.length ?? 0) > 0;
   if (members === 0 || (members === 1 && !hasData)) {
     for (const id of [f.husbandId, f.wifeId]) {
@@ -331,7 +317,7 @@ export function unlinkChild(tx: EditTx, familyId: string, childId: string) {
   f.childIds = f.childIds.filter((id) => id !== childId);
   const c = tx.person(childId);
   c.parents = c.parents.filter((l) => l.familyId !== familyId);
-  dropFamilyIfEmpty(tx, familyId);
+  dropFamilyIfTrivial(tx, familyId);
 }
 
 export function unlinkSpouse(tx: EditTx, familyId: string, personId: string) {
@@ -340,7 +326,7 @@ export function unlinkSpouse(tx: EditTx, familyId: string, personId: string) {
   if (f.wifeId === personId) delete f.wifeId;
   const p = tx.person(personId);
   p.spouseFamilies = p.spouseFamilies.filter((id) => id !== familyId);
-  dropFamilyIfEmpty(tx, familyId);
+  dropFamilyIfTrivial(tx, familyId);
 }
 
 /** Elimina a una persona y todos sus vínculos. El Change resultante es la entrada de papelera. */
@@ -373,7 +359,6 @@ export function restoreDeleted(tx: EditTx, deletion: Change): string | undefined
     const asSpouse = snap.husbandId === person.id ? 'husbandId' : snap.wifeId === person.id ? 'wifeId' : undefined;
     if (!asChild && !asSpouse) continue;
     if (!current) {
-      // La familia desapareció: se recrea con los miembros que aún existen.
       const f: Family = clone(snap);
       f.childIds = f.childIds.filter((c) => c === person.id || tx.peekPerson(c));
       if (f.husbandId && f.husbandId !== person.id && !tx.peekPerson(f.husbandId)) delete f.husbandId;

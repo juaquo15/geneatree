@@ -1,4 +1,4 @@
-// Modelo de GeneaTree → GEDCOM 5.5. Es la inversa exacta de importGedcom.
+// Modelo → GEDCOM 5.5. La prueba de ida y vuelta compara el modelo, no el texto.
 
 import type { LifeEvent, MediaLink, Person, RawNode, TreeData } from '../model/types';
 import { FAMILY_EVENTS, PERSON_EVENTS } from './import';

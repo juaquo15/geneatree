@@ -1,5 +1,3 @@
-// Cómo se muestran nombres y fechas. Siempre se muestra el texto que escribió el usuario.
-
 import type { LifeEvent, Person } from './types';
 import { event } from './tree';
 
@@ -8,7 +6,7 @@ export function fullName(p: Person | undefined): string {
   return [p.title, p.givenNames, p.surname, p.surname2, p.suffix].filter(Boolean).join(' ');
 }
 
-/** Clave de orden como PAF: apellido, nombre, luego el sufijo (donde PAF guarda el materno); sin tildes. */
+/** Clave de orden como PAF: apellido, nombre, luego materno y sufijo; sin tildes. */
 export function sortName(p: Person): string {
   return fold(`${p.surname} ${p.givenNames} ${p.surname2} ${p.suffix}`).replace(/\s+/g, ' ');
 }
@@ -40,7 +38,7 @@ const foldCache = new Map<string, string>();
 
 /**
  * Minúsculas sin tildes conservando el largo exacto (para resaltar coincidencias
- * en el texto original). Rápido: solo los caracteres no ASCII pasan por normalize.
+ * en el texto original).
  */
 export function foldKeep(s: string): string {
   return s.toLowerCase().replace(/[^\x00-\x7f]/g, (ch) => {

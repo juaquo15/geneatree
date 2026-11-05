@@ -1,6 +1,4 @@
-// Copia local del árbol en IndexedDB: la app abre sin conexión y sin reimportar.
-// Cada edición guarda solo los registros tocados y queda en el historial.
-// Más adelante este almacén será la caché de la sincronización con Supabase.
+// Copia local del árbol en IndexedDB.
 
 import type { Change } from '../model/edit';
 import type { Family, Person, TreeData } from '../model/types';
@@ -62,7 +60,6 @@ function open(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-/** Reemplaza todo el árbol (importación). */
 export async function saveTree(tree: TreeData): Promise<void> {
   const db = await open();
   const t = db.transaction(['people', 'families', 'changes', 'trash'], 'readwrite');
@@ -90,7 +87,6 @@ export async function loadTree(): Promise<TreeData | undefined> {
   };
 }
 
-/** Guarda una edición: los registros resultantes y la entrada de historial. */
 export async function saveChange(change: Change, trash?: TrashEntry): Promise<void> {
   const db = await open();
   const t = db.transaction(['people', 'families', 'changes', 'trash'], 'readwrite');
@@ -111,7 +107,7 @@ export async function saveChange(change: Change, trash?: TrashEntry): Promise<vo
 
 const TRASH_DAYS = 30;
 
-/** Papelera, sin las entradas de más de 30 días (que se descartan). */
+/** Descarta las entradas de más de 30 días al leer. */
 export async function loadTrash(): Promise<TrashEntry[]> {
   const db = await open();
   const t = db.transaction('trash', 'readwrite');

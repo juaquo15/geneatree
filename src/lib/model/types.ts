@@ -1,16 +1,9 @@
-// Modelo de dominio de GeneaTree.
-// Principio: nunca perder lo que el usuario escribió. Las fechas guardan el texto
-// original y los tags GEDCOM que no entendemos se conservan en `extra`.
+// Las fechas conservan el texto original y los tags de INDI/FAM que no se
+// interpretan van a `extra`. Los registros NOTE, SOUR y REPO no se importan.
 
 export type Sex = 'M' | 'F' | 'U';
 
-export type DateQualifier =
-  | 'exact'
-  | 'about' // Por, Alrededor de, Aprox., Hacia, ABT
-  | 'before' // Antes de, BEF
-  | 'after' // Después de, AFT
-  | 'between' // Entre X y Y, BET X AND Y
-  | 'or'; // 1703 ó 1705, 3 o 7 Sep 1732
+export type DateQualifier = 'exact' | 'about' | 'before' | 'after' | 'between' | 'or';
 
 export interface ParsedDate {
   /** Texto tal como lo escribió el usuario. Es la fuente de verdad. */
@@ -49,8 +42,7 @@ export interface MediaLink {
 
 export interface ParentLink {
   familyId: string;
-  /** birth, adopted, foster, sealing… (GEDCOM PEDI) */
-  pedigree?: string;
+  pedigree?: 'birth' | 'adopted' | 'foster' | 'sealing' | (string & {});
   primary?: boolean;
 }
 

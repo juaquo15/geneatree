@@ -10,7 +10,6 @@ import { loadTrash, loadTree, removeTrash, saveChange, saveTree, type TrashEntry
 export type View = 'family' | 'pedigree' | 'individual';
 const VIEWS: View[] = ['family', 'pedigree', 'individual'];
 
-/** Relación con la que se agrega una persona nueva (o existente). */
 export type Relation =
   | { kind: 'none' }
   | { kind: 'father' | 'mother'; childId: string }
@@ -129,12 +128,6 @@ class AppState {
     this.status = 'ready';
   }
 
-  // --- Edición ---------------------------------------------------------------
-
-  /**
-   * Ejecuta una edición como una sola transacción: se aplica, se guarda y se
-   * puede deshacer. Devuelve lo que devuelva `fn`.
-   */
   edit<T>(label: string, fn: (tx: EditTx) => T, opts: { trashPersonId?: string } = {}): T {
     const tree = this.tree;
     if (!tree) throw new Error('No hay árbol cargado');
@@ -199,9 +192,6 @@ class AppState {
     if (id) this.makePrimary(id);
   }
 
-  // --- Navegación ------------------------------------------------------------
-
-  /** Lleva a una persona a la posición principal. */
   makePrimary(id: string | undefined) {
     if (!id || !this.tree?.people.has(id) || id === this.primaryId) {
       if (id) this.selectedId = id;

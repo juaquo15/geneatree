@@ -1,5 +1,3 @@
-// Consultas de navegación sobre el árbol (sin estado de UI).
-
 import type { Family, LifeEvent, Person, TreeData } from './types';
 
 export function getPerson(t: TreeData, id: string | undefined): Person | undefined {

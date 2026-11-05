@@ -36,7 +36,6 @@ export function importGedcom(text: string): TreeData {
     preservedTags.set(path, (preservedTags.get(path) ?? 0) + 1);
   };
 
-  // Primera pasada: xref → id estable
   const idOf = new Map<string, string>();
   for (const r of records) {
     if (!r.xref || (r.tag !== 'INDI' && r.tag !== 'FAM')) continue;
@@ -78,7 +77,6 @@ export function importGedcom(text: string): TreeData {
           keep(`${path}.${node.tag}.${c.tag}`, c, (ev.extra ??= []));
       }
     }
-    // Valor en la propia línea (p.ej. "1 OCCU Agricultor")
     if (node.tag !== 'EVEN' && node.value && node.value !== 'Y') {
       ev.note = ev.note ? `${node.value}\n\n${ev.note}` : node.value;
     }
@@ -243,11 +241,10 @@ function readName(
   node: GedNode,
   keep: (path: string, n: GedNode) => void,
 ): void {
-  // "Juan Pablo /Ficticio/ Inventado"
-  const m = /^([^/]*)(?:\/([^/]*)\/?)?(.*)$/.exec(node.value) ?? [];
-  let given = (m[1] ?? '').trim();
-  let surname = (m[2] ?? '').trim();
-  const after = (m[3] ?? '').trim();
+  const m = /^(?<given>[^/]*)(?:\/(?<surname>[^/]*)\/?)?(?<after>.*)$/.exec(node.value)?.groups;
+  let given = (m?.given ?? '').trim();
+  let surname = (m?.surname ?? '').trim();
+  const after = (m?.after ?? '').trim();
   let hasGivn = false;
   let hasNsfx = false;
   for (const c of node.children) {

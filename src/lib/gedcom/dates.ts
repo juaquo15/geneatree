@@ -1,5 +1,5 @@
 // Interpretación de fechas escritas a mano en español (y GEDCOM estándar en inglés).
-// Nunca modifica el texto: solo calcula una interpretación para ordenar y calcular edades.
+// Nunca modifica el texto: solo calcula una interpretación para ordenar y describir.
 
 import type { DateQualifier, ParsedDate } from '../model/types';
 
@@ -123,7 +123,7 @@ export function parseDate(text: string): ParsedDate {
     return fail;
   }
 
-  // Alternativas: "1703 ó 1705", "3 o 7 Sep 1732", "12 Ago 1528 o 1529", "10 Mar/Sep 1912"
+  // Alternativas: "1703 ó 1705", "3 o 7 Sep 1732", "12 Ago 1528 o 1529"
   // El separador debe ser palabra suelta, para no confundirlo con la "o" de "oct".
   const alt = /^(.+?)\s+(?:[oóu]\s+|ó)(.+)$/.exec(s);
   if (alt && /\d/.test(alt[1]!) && /\d/.test(alt[2]!)) {
@@ -186,7 +186,7 @@ function describePoint(day?: number, month?: number, year?: number): string {
   return parts.join(' ');
 }
 
-/** Cómo entendió la app la fecha, en palabras: "4 de agosto de 1924", "aprox. 1792". */
+/** Cómo entendió la app la fecha, en palabras: "4 de agosto de 1924", "aproximadamente 1792". */
 export function describeDate(d: ParsedDate): string | null {
   if (!d.ok) return null;
   const a = describePoint(d.day, d.month, d.year);

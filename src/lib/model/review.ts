@@ -1,5 +1,3 @@
-// Fechas que la app no pudo interpretar. Se conservan tal cual; el usuario puede corregirlas.
-
 import type { TreeData } from './types';
 import { EVENT_LABELS, fullName } from './format';
 import { getPerson } from './tree';

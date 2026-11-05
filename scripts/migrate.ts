@@ -4,6 +4,8 @@
 // Entra con el correo y la contraseña del dueño (la clave service_role no se usa),
 // así que todo pasa por RLS. Se puede repetir: personas y familias se actualizan por
 // su id estable (_UID); eventos, medios y vínculos de hijos se reemplazan por completo.
+// Las personas y familias que ya no están en el GEDCOM no se borran. Borrar e insertar
+// eventos, medios e hijos no es atómico: si falla a medias, se vuelve a ejecutar.
 // El árbol (tabla `trees` + fila de dueño en `tree_members`) debe existir ya.
 
 import { readFileSync } from 'node:fs';
@@ -65,7 +67,6 @@ await send('media', rows.media);
 
 ok('refresh_living', await supabase.rpc('refresh_living', { p_tree: treeId }));
 
-// Conteos finales, para comparar con lo leído.
 const count = async (t: string) =>
   ((await supabase.from(t).select('*', { count: 'exact', head: true }).eq('tree_id', treeId)).count ?? -1);
 console.log(

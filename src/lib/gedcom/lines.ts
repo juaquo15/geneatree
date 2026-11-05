@@ -1,6 +1,3 @@
-// Lectura de GEDCOM 5.5 a un árbol de nodos.
-// Tolerante: PAF a veces dejó caracteres raros dentro de las notas.
-
 import type { RawNode } from '../model/types';
 
 export interface GedNode extends RawNode {
@@ -73,7 +70,6 @@ export function parseLines(input: string): ParsedLines {
   return { records, badLines };
 }
 
-/** Primer hijo con el tag dado. */
 export function child(node: GedNode, tag: string): GedNode | undefined {
   return node.children.find((c) => c.tag === tag);
 }
