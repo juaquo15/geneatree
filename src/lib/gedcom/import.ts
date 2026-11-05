@@ -13,15 +13,15 @@ import type {
 import { parseDate } from './dates';
 import { child, childValue, parseLines, toRaw, type GedNode } from './lines';
 
-const PERSON_EVENTS = new Set([
+export const PERSON_EVENTS = new Set([
   'BIRT', 'CHR', 'DEAT', 'BURI', 'CREM', 'ADOP', 'BAPM', 'BARM', 'BASM', 'BLES',
   'CHRA', 'CONF', 'FCOM', 'ORDN', 'NATU', 'EMIG', 'IMMI', 'CENS', 'PROB', 'WILL',
   'GRAD', 'RETI', 'EVEN', 'OCCU', 'RESI', 'EDUC', 'RELI', 'TITL', 'NATI', 'MILI',
 ]);
-const FAMILY_EVENTS = new Set([
+export const FAMILY_EVENTS = new Set([
   'MARR', 'DIV', 'ANUL', 'ENGA', 'MARB', 'MARC', 'MARL', 'MARS', 'DIVF', 'CENS', 'EVEN',
 ]);
-const REAL_SUFFIX = /^(jr\.?|sr\.?|h\.|hijo|i{1,3}|iv)$/i;
+export const REAL_SUFFIX = /^(jr\.?|sr\.?|h\.|hijo|i{1,3}|iv)$/i;
 
 export function importGedcom(text: string): TreeData {
   const { records, badLines } = parseLines(text);
