@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from '../store/app.svelte';
-  import { childForNavigation, father, getPerson, hasAncestors, mother } from '../model/tree';
+  import { childForNavigation, father, hasAncestors, mother } from '../model/tree';
   import type { Person } from '../model/types';
   import PersonBox from './PersonBox.svelte';
 
@@ -45,19 +45,20 @@
     if (!p) return false;
     const n = selectedSlot > 0 ? selectedSlot : 1;
     const g = gen(n);
+    const cur = slots[n];
+    const toChild = () => (n > 1 ? select(Math.floor(n / 2)) : goChild());
     switch (e.key) {
       case 'ArrowRight':
       case 'PageUp': // línea del padre
         if (2 * n < SLOTS && slots[2 * n]) select(2 * n);
-        else if (slots[n] && e.key === 'PageUp' && hasAncestors(t, slots[n]!)) app.makePrimary(slots[n]!.id);
+        else if (cur && e.key === 'PageUp' && hasAncestors(t, cur)) app.makePrimary(cur.id);
         return true;
       case 'PageDown': // línea de la madre
         if (2 * n + 1 < SLOTS && slots[2 * n + 1]) select(2 * n + 1);
-        else if (slots[n] && hasAncestors(t, slots[n]!)) app.makePrimary(slots[n]!.id);
+        else if (cur && hasAncestors(t, cur)) app.makePrimary(cur.id);
         return true;
       case 'ArrowLeft':
-        if (n > 1) select(Math.floor(n / 2));
-        else goChild();
+        toChild();
         return true;
       case 'ArrowUp':
       case 'ArrowDown': {
@@ -92,15 +93,14 @@
     switch (e.key.toLowerCase()) {
       case 'f':
         if (2 * n < SLOTS) select(2 * n);
-        else if (slots[n]) app.makePrimary(father(t, slots[n])?.id);
+        else if (cur) app.makePrimary(father(t, cur)?.id);
         return true;
       case 'm':
         if (2 * n + 1 < SLOTS) select(2 * n + 1);
-        else if (slots[n]) app.makePrimary(mother(t, slots[n])?.id);
+        else if (cur) app.makePrimary(mother(t, cur)?.id);
         return true;
       case 'c':
-        if (n > 1) select(Math.floor(n / 2));
-        else goChild();
+        toChild();
         return true;
     }
     return false;
@@ -119,7 +119,7 @@
 </script>
 
 {#if p}
-  <section class="pedigree" aria-label="Vista de pedigrí" style="--gens:{GENS}">
+  <section class="pedigree" aria-label="Vista de pedigrí">
     {#each GEN_LABELS as label, g (g)}
       <h2 class="gen-label g{g}" style="grid-column:{2 * g + 2}; grid-row:1">{label}</h2>
     {/each}
@@ -214,11 +214,9 @@
     justify-content: center;
   }
   @media (max-width: 760px) {
-    /* En pantallas angostas se muestran 3 generaciones. */
     .pedigree {
       grid-template-columns: 2em minmax(0, 1fr) 0.8em minmax(0, 1fr) 0.8em minmax(0, 1fr) 0 0 0 0 0;
     }
     .g3, .g4, .more { display: none; }
-    .gen-label.g3, .gen-label.g4 { display: none; }
   }
 </style>
