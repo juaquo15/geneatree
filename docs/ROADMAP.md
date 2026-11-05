@@ -80,8 +80,8 @@ local ni de los secretos de GitHub.
   `persons`, `families`, `family_children`, `events`, `media`, `change_log`
 - ✅ RLS en **todas** las tablas; ninguna tabla accesible a `anon`
 - ✅ Privacidad de vivos (vistas `*_visible`, `refresh_living`, `living_override` solo del dueño): los `viewer` ven a una persona viva solo como
-  "Persona viva" + vínculos (sin fechas, lugares ni notas). Regla: sin defunción y
-  nacida hace < 110 años, o sin fechas pero con descendientes/padres recientes
+  "Persona viva" + vínculos (sin fechas, lugares ni notas). Regla: sin defunción ni
+  entierro y nacida (o bautizada) hace < 110 años; sin fechas, no vive
 - ✅ Login con correo + contraseña, sesión larga ("recordarme"), sin pantalla de registro
 - ⬜ Desactivar el registro en el panel de Supabase (Authentication → Sign In / Providers →
   "Allow new users to sign up") y activar la protección de contraseñas filtradas
