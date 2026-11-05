@@ -14,7 +14,6 @@
   let active = $state(0);
   const MAX = 50;
 
-  // Claves de búsqueda una sola vez por árbol.
   const index = $derived([...app.tree!.people.values()].map((p) => [sortName(p) + ' ' + p.rin, p] as const));
 
   const results = $derived.by(() => {

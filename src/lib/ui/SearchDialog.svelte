@@ -18,7 +18,6 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
   const MAX = 100;
 
-  // Índice una vez por árbol: nombre, lugares y notas sin tildes.
   const index = $derived(
     [...app.tree!.people.values()].map((p) => {
       const name = fullName(p);

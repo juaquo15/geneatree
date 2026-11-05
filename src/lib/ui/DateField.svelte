@@ -8,7 +8,6 @@
   }
   let { value = $bindable(), label, id }: Props = $props();
 
-  // Interpretación en vivo: el usuario ve cómo entiende la app lo que escribe.
   const meaning = $derived(value.trim() ? describeDate(parseDate(value)) : '');
 </script>
 
