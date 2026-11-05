@@ -17,13 +17,10 @@
   import ReviewDatesDialog from './lib/ui/ReviewDatesDialog.svelte';
   import TrashDialog from './lib/ui/TrashDialog.svelte';
 
-  let familyView: FamilyView | undefined = $state();
-  let pedigreeView: PedigreeView | undefined = $state();
-  let individualView: IndividualView | undefined = $state();
+  let view: { onKey(e: KeyboardEvent): boolean } | undefined = $state();
   let fileInput: HTMLInputElement | undefined = $state();
 
   onMount(() => auth.init());
-  // La copia local solo se abre con sesión iniciada.
   $effect(() => {
     if (auth.status === 'in') untrack(() => app.init());
   });
@@ -34,48 +31,33 @@
     { id: 'individual', label: 'Individuos' },
   ];
 
+  const SHORTCUTS: Record<string, () => void> = {
+    'ctrl+s': () => app.nextView(),
+    'ctrl+home': () => app.goHome(),
+    'ctrl+f': () => (app.dialog = { type: 'search' }),
+    'alt+arrowleft': () => app.back(),
+  };
+
   function onKey(e: KeyboardEvent) {
-    // Con un diálogo abierto, el diálogo maneja sus teclas (Esc cierra).
     if (app.status !== 'ready' || app.dialog) return;
     const target = e.target as HTMLElement;
-    const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
-    if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing) {
+    const typing = target.matches('input, textarea, select');
+    const key = e.key.toLowerCase();
+    const undo = e.ctrlKey && key === 'z' && !e.shiftKey && !typing;
+    const run = undo ? () => app.undo() : (e.ctrlKey && SHORTCUTS[`ctrl+${key}`]) || (e.altKey && SHORTCUTS[`alt+${key}`]);
+    if (run) {
       e.preventDefault();
-      app.undo();
-      return;
-    }
-    // Atajos globales de PAF 5
-    if (e.ctrlKey && e.key.toLowerCase() === 's') {
-      e.preventDefault();
-      app.nextView();
-      return;
-    }
-    if (e.ctrlKey && e.key === 'Home') {
-      e.preventDefault();
-      app.goHome();
-      return;
-    }
-    if (e.ctrlKey && e.key.toLowerCase() === 'f') {
-      e.preventDefault();
-      app.dialog = { type: 'search' };
-      return;
-    }
-    if (e.altKey && e.key === 'ArrowLeft') {
-      e.preventDefault();
-      app.back();
+      run();
       return;
     }
     if (typing && app.view !== 'individual') return;
-    // Enter edita a la persona seleccionada (en PAF: doble clic / Editar)
     if (e.key === 'Enter' && !e.ctrlKey && app.view !== 'individual' && app.selectedId && !target.closest('button.add, button.marriage, .row.add')) {
       e.preventDefault();
       app.dialog = { type: 'edit-person', personId: app.selectedId };
       return;
     }
-    const view = app.view === 'family' ? familyView : app.view === 'pedigree' ? pedigreeView : individualView;
     if (view?.onKey(e)) {
       e.preventDefault();
-      // Mantener visible el elemento seleccionado
       queueMicrotask(() =>
         document.querySelector<HTMLElement>(`[data-person="${app.selectedId}"]`)?.focus({ preventScroll: false }),
       );
@@ -91,7 +73,6 @@
     app.importFile(f);
   }
 
-  // Lugares ya usados, para autocompletar al editar.
   const places = $derived.by(() => {
     const set = new Set<string>();
     if (app.tree) for (const p of app.tree.people.values()) for (const ev of p.events) if (ev.place) set.add(ev.place);
@@ -169,11 +150,11 @@
     {#if app.error}<p class="banner error">{app.error}</p>{/if}
     <main>
       {#if app.view === 'family'}
-        <FamilyView bind:this={familyView} />
+        <FamilyView bind:this={view} />
       {:else if app.view === 'pedigree'}
-        <PedigreeView bind:this={pedigreeView} />
+        <PedigreeView bind:this={view} />
       {:else}
-        <IndividualView bind:this={individualView} />
+        <IndividualView bind:this={view} />
       {/if}
     </main>
     <footer class="statusbar">
