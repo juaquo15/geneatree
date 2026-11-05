@@ -17,13 +17,18 @@ export function listName(p: Person): string {
   return [p.surname, rest].filter(Boolean).join(', ');
 }
 
-/** Fecha y lugar de nacimiento (o bautizo, con fromAlt) por separado, para las columnas de la lista. */
+/** El evento principal si tiene fecha o lugar; si no, el alternativo (fromAlt, como el * de PAF). */
+function pick(p: Person, main: string, alt: string): { e: LifeEvent | undefined; fromAlt: boolean } {
+  const m = event(p, main);
+  if (m?.date || m?.place) return { e: m, fromAlt: false };
+  const a = event(p, alt);
+  if (a?.date || a?.place) return { e: a, fromAlt: true };
+  return { e: undefined, fromAlt: false };
+}
+
 export function birthParts(p: Person): { date: string; place: string; fromAlt: boolean } {
-  const b = event(p, 'BIRT');
-  if (b?.date || b?.place) return { date: b.date?.text ?? '', place: b.place ?? '', fromAlt: false };
-  const c = event(p, 'CHR');
-  if (c?.date || c?.place) return { date: c.date?.text ?? '', place: c.place ?? '', fromAlt: true };
-  return { date: '', place: '', fromAlt: false };
+  const { e, fromAlt } = pick(p, 'BIRT', 'CHR');
+  return { date: e?.date?.text ?? '', place: e?.place ?? '', fromAlt };
 }
 
 export function fold(s: string): string {
@@ -57,23 +62,14 @@ export function eventText(e: LifeEvent | undefined): string {
   return [e.date?.text, e.place].filter(Boolean).join(' - ');
 }
 
-/**
- * Nacimiento (o bautizo con *, como PAF) y defunción (o sepultación con *).
- */
 export function birthSummary(p: Person): { text: string; fromAlt: boolean } {
-  const b = event(p, 'BIRT');
-  if (b?.date || b?.place) return { text: eventText(b), fromAlt: false };
-  const c = event(p, 'CHR');
-  if (c?.date || c?.place) return { text: eventText(c), fromAlt: true };
-  return { text: '', fromAlt: false };
+  const { e, fromAlt } = pick(p, 'BIRT', 'CHR');
+  return { text: eventText(e), fromAlt };
 }
 
 export function deathSummary(p: Person): { text: string; fromAlt: boolean } {
-  const d = event(p, 'DEAT');
-  if (d?.date || d?.place) return { text: eventText(d), fromAlt: false };
-  const b = event(p, 'BURI');
-  if (b?.date || b?.place) return { text: eventText(b), fromAlt: true };
-  return { text: '', fromAlt: false };
+  const { e, fromAlt } = pick(p, 'DEAT', 'BURI');
+  return { text: eventText(e), fromAlt };
 }
 
 /** "1810 – 1870", "c. 1792 –", con años interpretados; vacío si no hay. */
