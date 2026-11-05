@@ -36,13 +36,13 @@ Si algo se atrasa, se recorta en este orden: H4 reportes → H4 fotos → H3 ins
 - ✅ Vistas Familia, Pedigrí, Individuos; ficha de persona; IndexedDB
 - ✅ CI en GitHub Actions: tipos, tests, build, auditoría, secretos, guardia de datos
 - ✅ Dependabot y `SECURITY.md`
-- ✅ Repo público y demo en https://geneatree.pages.dev (**sin datos**: cada visitante carga su propio GEDCOM)
+- ✅ Repo público y demo en https://geneatree.pages.dev (sin datos; pide iniciar sesión)
 - ✅ Encabezados de seguridad en el servidor (`public/_headers`: CSP con `frame-ancestors`,
   HSTS, nosniff…) verificados en cada despliegue
 - ✅ Tests e2e con Playwright sobre `tests/fixtures` (F-04..F-08, S-04, S-05), también en CI
-- ⬜ Fijar acciones de GitHub por SHA (Dependabot las mantiene)
+- ✅ Acciones de GitHub fijadas por SHA (Dependabot las mantiene)
 
-**Aceptación:** CI verde en `main`; la demo pública abre y carga el GEDCOM ficticio.
+**Aceptación:** CI verde en `main`; el sitio publicado muestra la pantalla de entrada.
 
 ## H1 · Edición (10–23 nov)
 
@@ -75,16 +75,19 @@ Dos proyectos gratuitos: **`geneatree-prod`** (datos reales) y **`geneatree-test
 (solo datos ficticios, para CI). Las claves `service_role` nunca salen del equipo
 local ni de los secretos de GitHub.
 
-- ✅ Esquema SQL versionado en `supabase/migrations/` (probado en PGlite; falta aplicarlo a Supabase):
+- ✅ Esquema SQL versionado en `supabase/migrations/` (probado en PGlite y aplicado al proyecto de Supabase):
   `trees`, `tree_members (tree_id, user_id, role: owner|editor|viewer)`,
   `persons`, `families`, `family_children`, `events`, `media`, `change_log`
 - ✅ RLS en **todas** las tablas; ninguna tabla accesible a `anon`
 - ✅ Privacidad de vivos (vistas `*_visible`, `refresh_living`, `living_override` solo del dueño): los `viewer` ven a una persona viva solo como
   "Persona viva" + vínculos (sin fechas, lugares ni notas). Regla: sin defunción y
   nacida hace < 110 años, o sin fechas pero con descendientes/padres recientes
-- ✅ Login con correo + contraseña, sesión larga ("recordarme"), sin pantalla de registro. Falta desactivar el registro en el panel de Supabase (Authentication → Sign In / Providers → "Allow new users to sign up")
-- ⬜ Script local `scripts/migrate.ts`: GEDCOM → Supabase, idempotente por `_UID`
-  (se puede repetir sin duplicar)
+- ✅ Login con correo + contraseña, sesión larga ("recordarme"), sin pantalla de registro
+- ⬜ Desactivar el registro en el panel de Supabase (Authentication → Sign In / Providers →
+  "Allow new users to sign up") y activar la protección de contraseñas filtradas
+- 🔶 Script local `scripts/migrate.ts`: GEDCOM → Supabase, idempotente por `_UID`.
+  Corrió una vez contra el proyecto real; falta comprobar que repetirlo no duplica (F-41)
+- ⬜ `migrate.ts` no es atómico ni borra las personas retiradas del GEDCOM
 - ✅ Acción programada (`.github/workflows/keepalive.yml`, cada 3 días) que llama a `public.ping()`
   para que el proyecto gratuito no se pause
 - ⬜ Respaldo semanal: exportar a GEDCOM y guardar en un bucket privado (y copia
@@ -112,7 +115,8 @@ archivo real a `prod` con conteos idénticos (personas, familias, eventos, notas
 - ⬜ Bucket privado; URLs firmadas de corta duración; foto principal en la ficha
 - ⬜ Reportes con CSS de impresión: hoja de grupo familiar, árbol de antepasados
   (4–5 gen.), descendientes, ficha individual con notas
-- ⬜ Exportar GEDCOM 5.5 (vuelve a poner el materno en `NSFX` para compatibilidad)
+- ✅ Exportar GEDCOM 5.5 (vuelve a poner el materno en `NSFX` para compatibilidad), con botón en la barra
+- ⬜ Comprobar que el GEDCOM exportado abre en PAF 5 sin errores
 
 **Aceptación:** prueba de ida y vuelta (F-40): importar → exportar → importar da los
 mismos datos; el GEDCOM exportado abre en PAF 5 sin errores.
@@ -163,7 +167,7 @@ vista de descendencia · búsqueda fonética (Soundex) · reportes adicionales.
 | F-10–19 | Edición: editar, fecha en vivo, agregar madre/hijo, vincular existente, papelera, deshacer, persistencia, buscar en notas, fechas por revisar | e2e | ✅ |
 | F-20 | Motor de edición: vínculos siempre bidireccionales, deshacer exacto, restaurar sin pisar ediciones posteriores | unidad | ✅ |
 | F-30–35 | Offline: editar sin red, reabrir, sincronizar, resolver conflicto | e2e | ⬜ |
-| F-40 | Ida y vuelta GEDCOM sin pérdida | unidad | ⬜ |
+| F-40 | Ida y vuelta GEDCOM sin pérdida (`tests/export.test.ts`; con el archivo real solo en local, `GED_PATH`) | unidad | ✅ |
 | F-41 | Migración idempotente: correrla dos veces no duplica | integración | ⬜ |
 | P-01 | Archivo real (32k) con CPU ×6: abrir 1,6 s · navegar 31 ms · buscar en notas 0,5 s · guardar 0,4 s | e2e local (`GED_PATH`) | ✅ |
 
@@ -175,16 +179,16 @@ vista de descendencia · búsqueda fonética (Soundex) · reportes adicionales.
 | S-02 | Sin secretos en el historial | CI (gitleaks) | ✅ |
 | S-03 | Dependencias sin vulnerabilidades altas/críticas | CI (`npm audit`) + Dependabot | ✅ |
 | S-04 | XSS: una nota GEDCOM con `<script>`, `<img onerror>` o `javascript:` se muestra como texto | e2e | ✅ |
-| S-05 | CSP activa: sin scripts inline ni externos; `connect-src` solo a Supabase | e2e | ✅ (falta agregar Supabase en H2) |
+| S-05 | CSP activa: sin scripts inline ni externos; `connect-src` solo a Supabase | e2e | ✅ |
 | S-06 | Usuario anónimo no lee ninguna tabla | integración (PGlite; falta `geneatree-test`) | 🔶 |
 | S-07 | Usuario de otro árbol no lee ni escribe este árbol | integración (PGlite) | 🔶 |
 | S-08 | `viewer` no puede escribir; no ve fechas/lugares/notas de vivos | integración (PGlite) | 🔶 |
 | S-09 | `editor` no puede cambiar roles ni borrar el árbol | integración (PGlite) | 🔶 |
-| S-10 | Registro público deshabilitado; invitación expira | integración | ⬜ |
+| S-10 | Registro público deshabilitado | integración | ⬜ |
 | S-11 | Fotos: bucket privado, URL firmada expira, sin listado público | integración | ⬜ |
 | S-12 | `change_log` no editable por usuarios (solo inserción vía trigger) | integración (PGlite) | 🔶 |
 | S-13 | Archivo GEDCOM malicioso (enorme, niveles absurdos, refs circulares) no cuelga la app | unidad | ⬜ |
-| S-14 | La clave `service_role` no aparece en el bundle publicado | CI (busca en `dist/`) | ⬜ |
+| S-14 | La clave `service_role` no aparece en el bundle publicado | CI (busca en `dist/`) | ✅ |
 | S-15 | Revisión manual de RLS + `/security-review` antes de entregar | manual | ⬜ |
 
 ### Aceptación contra PAF (sustituye la validación del usuario)
@@ -201,7 +205,7 @@ vista de descendencia · búsqueda fonética (Soundex) · reportes adicionales.
 
 ## Decisiones tomadas
 
-- **Svelte 5 + Vite + TypeScript**: el bundle más liviano (~30 KB gzip hoy).
+- **Svelte 5 + Vite + TypeScript**: bundle principal de ~97 KB gzip hoy.
 - **Supabase gratis + ping programado**; frontend en **Cloudflare Pages** (`geneatree.pages.dev`, gratis,
   despliegue desde GitHub Actions solo si CI pasa).
 - **AGPL-3.0**.
@@ -213,8 +217,8 @@ vista de descendencia · búsqueda fonética (Soundex) · reportes adicionales.
 | Riesgo | Mitigación |
 |---|---|
 | El usuario sigue editando PAF hasta Navidad | Migración idempotente; se reimporta el último export el 22–24 dic |
-| Proyecto Supabase gratuito se pausa | Ping cada 3 días + alerta si falla |
-| Computador lento | Presupuesto de rendimiento P-01 en CI; listas virtuales; Web Worker |
+| Proyecto Supabase gratuito se pausa | Ping cada 3 días; GitHub avisa por correo si falla |
+| Computador lento | Presupuesto de rendimiento P-01 (solo local, `GED_PATH`); listas virtuales; Web Worker |
 | Correo de login no llega (SMTP gratuito limitado) | Contraseña en vez de enlace mágico; sesión larga |
 | Pérdida de datos | Respaldo semanal GEDCOM + IndexedDB local + PAF conservado en enero |
 | Fotos no disponibles a tiempo | H4 fotos es recortable; las rutas quedan guardadas para después |

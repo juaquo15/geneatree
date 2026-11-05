@@ -2,7 +2,7 @@
   "name": "geneatree",
   "version": "0.1.0",
   "private": true,
-  "description": "Árbol genealógico web, liviano y offline, inspirado en Personal Ancestral File (PAF 5).",
+  "description": "Árbol genealógico web, liviano, con copia local, inspirado en Personal Ancestral File (PAF 5).",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
