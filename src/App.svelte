@@ -1,6 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { app, type View } from './lib/store/app.svelte';
+  import { auth } from './lib/auth/auth.svelte';
+  import { AUTH_REQUIRED } from './lib/auth/client';
+  import LoginScreen from './lib/ui/LoginScreen.svelte';
   import { clearTree } from './lib/store/persist';
   import { spouseFamilies, parentFamily } from './lib/model/tree';
   import { unparsedDates } from './lib/model/review';
@@ -18,7 +21,11 @@
   let individualView: IndividualView | undefined = $state();
   let fileInput: HTMLInputElement | undefined = $state();
 
-  onMount(() => app.init());
+  onMount(() => auth.init());
+  // La copia local solo se abre con sesión iniciada.
+  $effect(() => {
+    if (auth.status === 'in') untrack(() => app.init());
+  });
 
   const TABS: { id: View; label: string }[] = [
     { id: 'family', label: 'Familia' },
@@ -115,6 +122,9 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="app" style="font-size: calc(var(--base) * {app.fontScale})">
+  {#if auth.status !== 'in'}
+    <LoginScreen />
+  {:else}
   <header class="toolbar">
     <strong class="brand">GeneaTree</strong>
     {#if app.status === 'ready'}
@@ -135,6 +145,10 @@
     {#if app.status === 'ready'}
       <button onclick={() => fileInput?.click()} title="Reemplazar con otro archivo GEDCOM">Importar…</button>
       <button onclick={forget} title="Borra la copia guardada en este navegador">Borrar copia local</button>
+    {/if}
+    {#if AUTH_REQUIRED}
+      <span class="who" title="Sesión iniciada">{auth.email}</span>
+      <button onclick={() => auth.signOut()}>Salir</button>
     {/if}
   </header>
 
@@ -202,6 +216,7 @@
       {/if}
     </main>
   {/if}
+  {/if}
   <input bind:this={fileInput} type="file" accept=".ged,.GED" hidden onchange={onFile} />
 </div>
 
@@ -224,6 +239,7 @@
   .brand { margin-right: 1em; }
   .spacer { flex: 1; }
   .saved { color: var(--muted); min-width: 6em; }
+  .who { color: var(--muted); }
   .toolbar button:disabled { opacity: 0.5; cursor: default; }
   button { font: inherit; }
   .toolbar button {

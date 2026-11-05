@@ -12,6 +12,7 @@ private/
 # Dependencias y build
 node_modules/
 dist/
+dist-auth/
 .vite/
 coverage/
 

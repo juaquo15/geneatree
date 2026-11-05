@@ -82,8 +82,7 @@ local ni de los secretos de GitHub.
 - ✅ Privacidad de vivos (vistas `*_visible`, `refresh_living`, `living_override` solo del dueño): los `viewer` ven a una persona viva solo como
   "Persona viva" + vínculos (sin fechas, lugares ni notas). Regla: sin defunción y
   nacida hace < 110 años, o sin fechas pero con descendientes/padres recientes
-- ⬜ Login con correo + contraseña, sesión larga ("recordarme"); **registro
-  cerrado** (solo por invitación del dueño)
+- ✅ Login con correo + contraseña, sesión larga ("recordarme"), sin pantalla de registro. Falta desactivar el registro en el panel de Supabase (Authentication → Sign In / Providers → "Allow new users to sign up")
 - ⬜ Script local `scripts/migrate.ts`: GEDCOM → Supabase, idempotente por `_UID`
   (se puede repetir sin duplicar)
 - ⬜ Acción programada (GitHub Actions, cada 3 días) que hace una consulta liviana
