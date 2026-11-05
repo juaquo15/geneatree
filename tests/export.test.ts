@@ -1,6 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { exportGedcom } from '../src/lib/gedcom/export';
 import { importGedcom } from '../src/lib/gedcom/import';
@@ -9,8 +8,8 @@ import { newId } from '../src/lib/model/edit';
 import type { Family, Person, TreeData } from '../src/lib/model/types';
 
 const read = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
-// Datos reales, fuera de git: la prueba se omite si el archivo no está.
-const TATA = fileURLToPath(new URL('../tata.ged', import.meta.url));
+// Datos reales, fuera de git: se corre con GED_PATH=ruta/al/archivo.ged y se omite si falta.
+const realPath = process.env.GED_PATH;
 
 const sortedValues = <T extends { id: string }>(m: Map<string, T>) =>
   [...m.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -168,9 +167,9 @@ describe('exportGedcom', () => {
   });
 });
 
-describe.skipIf(!existsSync(TATA))('tata.ged (datos reales)', () => {
+describe.skipIf(!realPath || !existsSync(realPath))('tata.ged (datos reales)', () => {
   it('ida y vuelta sin diferencias', () => {
-    const tree = importGedcom(readFileSync(TATA, 'utf8'));
+    const tree = importGedcom(readFileSync(realPath!, 'utf8'));
     const t0 = performance.now();
     const text = exportGedcom(tree);
     const t1 = performance.now();

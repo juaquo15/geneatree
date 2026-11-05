@@ -1,24 +1,14 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { importGedcom } from '../../src/lib/gedcom/import';
 import { toRows, type Rows } from '../../src/lib/sync/toRows';
+import { freshDb } from './setup';
 
 // El GEDCOM ficticio, pasado por toRows, debe entrar entero en el esquema real.
 
-const MIGRATIONS = fileURLToPath(new URL('../../supabase/migrations/', import.meta.url));
 const fixture = readFileSync(new URL('../fixtures/familia-ficticia.ged', import.meta.url), 'utf8');
 const TREE = '10000000-0000-0000-0000-000000000001';
-
-const PREAMBLE = `
-  create schema auth;
-  create table auth.users (id uuid primary key);
-  create function auth.uid() returns uuid language sql stable as
-    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-  create role anon nologin;
-  create role authenticated nologin;
-`;
 
 let db: PGlite;
 const data = importGedcom(fixture);
@@ -38,11 +28,7 @@ const count = async (table: string) =>
   Number(((await db.query(`select count(*) n from public.${table}`)).rows[0] as { n: string }).n);
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(PREAMBLE);
-  for (const f of readdirSync(MIGRATIONS).filter((n) => n.endsWith('.sql')).sort()) {
-    await db.exec(readFileSync(MIGRATIONS + f, 'utf8'));
-  }
+  db = await freshDb();
   await db.exec(`insert into public.trees (id, name) values ('${TREE}', 'Prueba')`);
   await insert('persons', rows.persons);
   await insert('families', rows.families);
