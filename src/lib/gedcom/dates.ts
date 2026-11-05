@@ -23,10 +23,12 @@ const ROMAN: Record<string, number> = {
   vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12,
 };
 
+// (?!\p{L}): sin esto "bef" se come el comienzo de "before" y deja "ore 1900".
+// Un dígito o un punto sí pueden seguir pegados: "Por1863", "Aprox.1684".
 const QUALIFIERS: [RegExp, DateQualifier][] = [
-  [/^(?:(?:alrededor|alredor|alrededpr)(?:\s+de)?|por|pur|hacia|aprox\.?|abt\.?|about|cal|est|ca\.?|circa)\s*/, 'about'],
-  [/^(?:antes(?:\s+del?)?|bef\.?|before)\s*/, 'before'],
-  [/^(?:despu[eé]s(?:\s+del?)?|aft\.?|after)\s*/, 'after'],
+  [/^(?:(?:alrededor|alredor|alrededpr)(?:\s+de)?|por|pur|hacia|aproximadamente|aproximad[oa]|aprox\.?|abt\.?|about|cal|est|ca\.?|circa)(?!\p{L})\s*/u, 'about'],
+  [/^(?:antes(?:\s+del?)?|bef\.?|before)(?!\p{L})\s*/u, 'before'],
+  [/^(?:despu[eé]s(?:\s+del?)?|aft\.?|after)(?!\p{L})\s*/u, 'after'],
 ];
 
 interface Point {
