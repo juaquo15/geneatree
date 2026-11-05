@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { app } from '../store/app.svelte';
   import { fold, fullName, lifeYears, sortName } from '../model/format';
   import type { Person } from '../model/types';
@@ -12,6 +13,7 @@
 
   let query = $state('');
   let active = $state(0);
+  let list: HTMLUListElement | undefined = $state();
   const MAX = 50;
 
   const index = $derived([...app.tree!.people.values()].map((p) => [sortName(p) + ' ' + p.rin, p] as const));
@@ -36,6 +38,7 @@
     else if (e.key === 'Enter' && results[active]) onpick(results[active]!);
     else return;
     e.preventDefault();
+    tick().then(() => list?.querySelector('.active')?.scrollIntoView({ block: 'nearest' }));
   }
 </script>
 
@@ -45,7 +48,7 @@
     <input bind:value={query} oninput={() => (active = 0)} onkeydown={onkey} placeholder="Apellido nombre o RIN" autocomplete="off" />
   </label>
   {#if query.trim()}
-    <ul role="listbox" aria-label="Resultados">
+    <ul bind:this={list} role="listbox" aria-label="Resultados">
       {#each results as p, i (p.id)}
         <li role="option" aria-selected={i === active}>
           <button type="button" class:active={i === active} onclick={() => onpick(p)}>

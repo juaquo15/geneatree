@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { app } from '../store/app.svelte';
   import { foldKeep, fullName, lifeYears } from '../model/format';
   import type { Person } from '../model/types';
@@ -16,6 +17,7 @@
   let debounced = $state('');
   let active = $state(0);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let list: HTMLUListElement | undefined = $state();
   const MAX = 100;
 
   const index = $derived(
@@ -76,6 +78,7 @@
       if (h) go(h.p);
     } else return;
     e.preventDefault();
+    tick().then(() => list?.querySelector('.active')?.scrollIntoView({ block: 'nearest' }));
   }
 </script>
 
@@ -86,7 +89,7 @@
   </label>
   {#if debounced.trim().length >= 2}
     <p class="count" aria-live="polite">{hits.length >= MAX ? `Más de ${MAX} resultados; escriba más para afinar.` : `${hits.length} resultados`}</p>
-    <ul>
+    <ul bind:this={list}>
       {#each hits as h, i (h.p.id)}
         {@const s = snippet(h)}
         <li>
