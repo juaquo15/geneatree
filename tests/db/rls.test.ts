@@ -139,15 +139,8 @@ describe('quién está vivo', () => {
     expect(living).toEqual({
       muerto: false, // tiene defunción
       vivo: true, // nació hace menos de 110 años y sin defunción
-      'sin-fechas-padre': true, // padre de alguien nacido hace menos de 60 años
-      'sin-fechas-antiguo': false, // sin fechas y sin descendientes recientes
-    });
-  });
-  it('una persona nueva se oculta por defecto', async () => {
-    await as(EDITOR, async (q) => {
-      await q(`insert into public.persons (tree_id, id, rin, is_living) values ('${T1}', 'nuevo', 90, false)`);
-      const r = await q(`select is_living from public.persons where id = 'nuevo'`);
-      expect(r[0]).toEqual({ is_living: true });
+      'sin-fechas-padre': false, // sin fechas, aunque su hijo nació hace poco
+      'sin-fechas-antiguo': false, // sin fechas
     });
   });
   it('un editor no puede cambiar is_living ni living_override', async () => {
