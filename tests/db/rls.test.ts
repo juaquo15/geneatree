@@ -1,6 +1,6 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { freshDb } from './setup';
+import { asUser, freshDb, type Q } from './setup';
 
 const OWNER = '00000000-0000-0000-0000-00000000000a';
 const EDITOR = '00000000-0000-0000-0000-00000000000b';
@@ -41,23 +41,8 @@ const SEED = `
 
 let db: PGlite;
 
-type Q = (sql: string, params?: unknown[]) => Promise<Record<string, unknown>[]>;
-
-/** Ejecuta como un usuario de la API (rol `authenticated` o `anon`); lo hecho se revierte. */
-function as<T>(uid: string | null, fn: (q: Q) => Promise<T>, role: 'authenticated' | 'anon' = 'authenticated'): Promise<T> {
-  return db.transaction(async (tx) => {
-    await tx.exec(`set local role ${role}`);
-    if (uid) await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [uid]);
-    const result = await fn(async (sql, params) => (await tx.query(sql, params)).rows as Record<string, unknown>[]);
-    throw Object.assign(new Error('rollback'), { result });
-  }).then(
-    () => undefined as never,
-    (e: { message: string; result?: T }) => {
-      if (e.message === 'rollback' && 'result' in e) return e.result as T;
-      throw e;
-    },
-  );
-}
+const as = <T>(uid: string | null, fn: (q: Q) => Promise<T>, role?: 'authenticated' | 'anon') =>
+  asUser(db, uid, fn, role);
 
 const ids = (rows: Record<string, unknown>[]) => rows.map((r) => r.id as string).sort();
 
