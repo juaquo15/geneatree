@@ -86,8 +86,12 @@ local ni de los secretos de GitHub.
 - ⬜ Desactivar el registro en el panel de Supabase (Authentication → Sign In / Providers →
   "Allow new users to sign up") y activar la protección de contraseñas filtradas
 - 🔶 Script local `scripts/migrate.ts`: GEDCOM → Supabase, idempotente por `_UID`.
-  Corrió una vez contra el proyecto real; falta comprobar que repetirlo no duplica (F-41)
-- ⬜ `migrate.ts` no es atómico ni borra las personas retiradas del GEDCOM
+  Corrió una vez contra el proyecto real con la versión anterior; falta correr la nueva con
+  `--dry` sobre ese mismo GEDCOM y ver 0 cambios (F-41)
+- ✅ `migrate.ts` reimporta escribiendo solo diferencias (`src/lib/sync/plan.ts`): repetirlo no
+  escribe nada ni llena `change_log`, conserva `media.storage_path`, retira con `deleted_at` a
+  quien ya no está en el GEDCOM y lo reactiva si vuelve; `--dry` muestra los cambios sin escribir.
+  No es una transacción: si se corta, volver a ejecutarlo converge
 - ✅ Acción programada (`.github/workflows/keepalive.yml`, cada 3 días) que llama a `public.ping()`
   para que el proyecto gratuito no se pause
 - ⬜ Respaldo semanal: exportar a GEDCOM y guardar en un bucket privado (y copia
