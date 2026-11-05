@@ -121,7 +121,7 @@ export function planSync(existing: Rows, desired: Rows): Plan {
 function parks(spec: Spec, col: 'rin' | 'mrin', have: Map<string, Row>, want: Map<string, Row>): Row[] {
   const claimedBy = new Map<number, string>();
   for (const [k, row] of want) claimedBy.set(row[col] as number, k);
-  let free = Math.min(0, ...[...have.values()].map((r) => r[col] as number)) - 1;
+  let free = [...have.values()].reduce((min, r) => Math.min(min, r[col] as number), 0) - 1;
   const out: Row[] = [];
   for (const [k, old] of have) {
     const by = claimedBy.get(old[col] as number);
