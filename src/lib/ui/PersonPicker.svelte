@@ -72,5 +72,5 @@
   }
   li button.active, li button:hover { background: var(--sel); color: var(--sel-ink); }
   small { opacity: 0.8; white-space: nowrap; }
-  .none { padding: 0.2em 0.5em; color: var(--muted); }
+  .none { padding: 0.2em 0.5em; }
 </style>

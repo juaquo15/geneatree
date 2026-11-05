@@ -310,12 +310,10 @@
   .names { grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); align-items: center; }
   .events { grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1.3fr) 2.2em; }
   .events > label, .events > select { padding-top: 0.2em; }
-  .colhead { font-size: 0.8em; color: var(--muted); }
-  h3 { font-size: 1em; margin: 1em 0 0.4em; border-bottom: 1px solid var(--line-soft); }
-  textarea { width: 100%; line-height: 1.5; resize: vertical; }
+  textarea { line-height: 1.5; }
   .choice { margin: 0 0 0.8em; padding: 0.4em 0.6em; background: var(--info-bg); }
   .options { display: flex; flex-direction: column; gap: 0.4em; align-items: flex-start; }
-  .problem { color: var(--warn-ink); background: var(--warn-bg); padding: 0.3em 0.6em; }
+  .problem { padding: 0.3em 0.6em; }
   .left, .confirm { margin-right: auto; }
   .media small { color: var(--muted); }
   @media (max-width: 760px) {

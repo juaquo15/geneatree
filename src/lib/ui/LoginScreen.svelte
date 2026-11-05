@@ -43,8 +43,8 @@
   label { display: flex; flex-direction: column; gap: 0.2em; font-weight: 600; }
   label.check { flex-direction: row; align-items: center; gap: 0.5em; font-weight: normal; }
   input[type='email'], input[type='password'] { font: inherit; padding: 0.3em 0.5em; border: 1px solid var(--line); background: var(--box); color: var(--ink); }
-  .big { font: inherit; font-size: 1.1em; padding: 0.5em 1.4em; cursor: pointer; border: 1px solid var(--line); background: var(--btn); color: var(--ink); }
+  .big { color: var(--ink); }
   .big:disabled { opacity: 0.6; cursor: default; }
-  .error { margin: 0; padding: 0.4em 0.7em; background: var(--warn-bg); color: var(--warn-ink); }
+  .error { margin: 0; padding: 0.4em 0.7em; }
   .hint { margin: 0; color: var(--muted); font-size: 0.8em; }
 </style>

@@ -243,7 +243,6 @@
   .saved { color: var(--muted); min-width: 6em; }
   .who { color: var(--muted); }
   .toolbar button:disabled { opacity: 0.5; cursor: default; }
-  button { font: inherit; }
   .toolbar button {
     padding: 0.15em 0.6em;
     border: 1px solid var(--line-soft);
@@ -267,13 +266,11 @@
   main { flex: 1; min-height: 0; overflow: auto; }
   .statusbar { font-size: 0.7em; border-top: 1px solid var(--line-soft); }
   .statusbar span:not(.spacer):not(:first-child) { border: 1px inset var(--line-soft); padding: 0 0.5em; min-width: 4em; }
-  .banner { margin: 0; padding: 0.3em 1em; background: var(--info-bg); font-size: 0.85em; }
+  .banner { margin: 0; padding: 0.3em 1em; font-size: 0.85em; }
   .banner button { margin-left: 0.5em; }
-  .error { background: var(--warn-bg); color: var(--warn-ink); }
   .welcome { max-width: 40em; margin: 0 auto; padding: 3em 1em; }
   .welcome h1 { font-size: 1.5em; }
   .privacy { background: var(--info-bg); padding: 0.6em 0.8em; }
-  .big { font-size: 1.1em; padding: 0.5em 1.4em; cursor: pointer; border: 1px solid var(--line); background: var(--btn); }
   @media (max-width: 760px) {
     .tabs-hint, .statusbar > span:first-child { display: none; }
   }

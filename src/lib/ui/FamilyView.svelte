@@ -266,18 +266,7 @@
   .mom { grid-area: mom; align-self: start; }
   .dad-arrow { grid-area: dada; }
   .mom-arrow { grid-area: moma; align-self: start; }
-  .arrow {
-    width: 1.8em;
-    height: 1.8em;
-    margin: auto 0.3em;
-    border: 1px solid var(--line);
-    background: var(--btn);
-    color: var(--ink);
-    font: inherit;
-    font-size: 0.8em;
-    cursor: pointer;
-    padding: 0;
-  }
+  .arrow { margin: auto 0.3em; }
   .arrow.hollow { color: var(--muted); }
   .mini {
     font: inherit;
@@ -341,15 +330,6 @@
   .row:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
   .kname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row { position: relative; padding-top: 0.3em; padding-bottom: 0.3em; }
-  .flag {
-    position: absolute;
-    top: 0;
-    right: 0;
-    border-style: solid;
-    border-width: 0 0.7em 0.7em 0;
-    border-color: transparent var(--ink) transparent transparent;
-  }
-  li.selected .flag { border-right-color: var(--sel-ink); }
   .mini:disabled { color: var(--muted); cursor: default; }
 
   @media (max-width: 760px) {

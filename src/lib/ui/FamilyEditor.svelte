@@ -119,14 +119,11 @@
   .who { margin: 0 0 0.6em; font-weight: 600; }
   .grid { display: grid; grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1.3fr); gap: 0.3em 0.6em; align-items: start; }
   .grid > label { padding-top: 0.2em; }
-  .colhead { font-size: 0.8em; color: var(--muted); }
-  h3 { font-size: 1em; margin: 1em 0 0.4em; border-bottom: 1px solid var(--line-soft); display: flex; gap: 1em; align-items: baseline; }
+  h3 { display: flex; gap: 1em; align-items: baseline; }
   .small { font-size: 0.8em; }
-  textarea { width: 100%; resize: vertical; }
   .list { list-style: none; margin: 0 0 0.4em; padding: 0; }
   .list li { display: flex; justify-content: space-between; align-items: center; gap: 0.6em; padding: 0.15em 0; flex-wrap: wrap; }
   .list small { color: var(--muted); }
   .actions { display: flex; gap: 0.3em; }
-  .none { color: var(--muted); }
   .hint { font-size: 0.8em; color: var(--muted); }
 </style>

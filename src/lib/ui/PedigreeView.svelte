@@ -213,17 +213,6 @@
     align-items: center;
     justify-content: center;
   }
-  .arrow {
-    width: 1.8em;
-    height: 1.8em;
-    border: 1px solid var(--line);
-    background: var(--btn);
-    color: var(--ink);
-    font: inherit;
-    font-size: 0.8em;
-    cursor: pointer;
-    padding: 0;
-  }
   @media (max-width: 760px) {
     /* En pantallas angostas se muestran 3 generaciones. */
     .pedigree {
