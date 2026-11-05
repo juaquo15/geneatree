@@ -1,5 +1,5 @@
 // Modelo de dominio → filas de las tablas de Supabase (ver supabase/migrations).
-// Función pura: la usan el script de migración y, más adelante, la sincronización.
+// No lleva changedAt ni MediaLink.extra.
 
 import type { LifeEvent, TreeData } from '../model/types';
 

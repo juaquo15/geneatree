@@ -2,22 +2,15 @@
 // seguridad la dan RLS y el login, no el secreto de estas dos cadenas.
 
 import { createClient } from '@supabase/supabase-js';
+import { safe } from '../store/safe';
 
-export const SUPABASE_URL = 'https://adskigywzhhissutvgqj.supabase.co';
+const SUPABASE_URL = 'https://adskigywzhhissutvgqj.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_5JiBdhO9KnJBQDrEZznW7A_MeglCQXp';
 
 /** Las pruebas de la edición local construyen con VITE_AUTH=off. */
 export const AUTH_REQUIRED = import.meta.env.VITE_AUTH !== 'off';
 
 const REMEMBER_KEY = 'geneatree.remember';
-
-function safe<T>(fn: () => T, fallback: T): T {
-  try {
-    return fn();
-  } catch {
-    return fallback; // almacenamiento bloqueado (modo privado): la sesión dura la pestaña
-  }
-}
 
 const remembered = () => safe(() => localStorage.getItem(REMEMBER_KEY) !== 'no', true);
 

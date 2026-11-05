@@ -1,5 +1,6 @@
 // Estado de sesión. No hay registro: las cuentas las crea el dueño en Supabase.
 
+import type { Session } from '@supabase/supabase-js';
 import { AUTH_REQUIRED, setRemember, supabase } from './client';
 
 class AuthState {
@@ -10,13 +11,14 @@ class AuthState {
 
   async init() {
     if (!AUTH_REQUIRED) return;
-    supabase.auth.onAuthStateChange((_event, session) => {
-      this.email = session?.user.email ?? '';
-      this.status = session ? 'in' : 'out';
-    });
+    supabase.auth.onAuthStateChange((_event, session) => this.apply(session));
     const { data } = await supabase.auth.getSession();
-    this.email = data.session?.user.email ?? '';
-    this.status = data.session ? 'in' : 'out';
+    this.apply(data.session);
+  }
+
+  private apply(session: Session | null) {
+    this.email = session?.user.email ?? '';
+    this.status = session ? 'in' : 'out';
   }
 
   async signIn(email: string, password: string, remember: boolean) {

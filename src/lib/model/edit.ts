@@ -1,199 +1,197 @@
-// Motor de edición. Toda modificación pasa por una transacción que guarda el estado
-// "antes" y "después" de cada registro tocado. Con eso se implementan deshacer,
-// historial, papelera y (más adelante) la sincronización.
-
-import type { Family, LifeEvent, Person, Sex, TreeData } from './types';
+import { blankPerson, type Family, type LifeEvent, type Person, type TreeData } from './types';
 import { parseDate } from '../gedcom/dates';
+
+interface Snapshot {
+  people: [string, Person | null][];
+  families: [string, Family | null][];
+}
 
 export interface Change {
   id: string;
   at: string;
   label: string;
   /** null = el registro no existía (antes) o fue eliminado (después). */
-  before: { people: [string, Person | null][]; families: [string, Family | null][] };
-  after: { people: [string, Person | null][]; families: [string, Family | null][] };
+  before: Snapshot;
+  after: Snapshot;
 }
 
 export function newId(): string {
   return crypto.randomUUID().replace(/-/g, '');
 }
 
-const clone = <T>(x: T): T => structuredClone(x);
+const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
 
-export class EditTx {
-  private bp = new Map<string, Person | null>();
-  private ap = new Map<string, Person | null>();
-  private bf = new Map<string, Family | null>();
-  private af = new Map<string, Family | null>();
+/** Los registros de un tipo tocados por la transacción, con su "antes" y "después". */
+class Touched<T extends { id: string; changedAt?: string }> {
+  readonly before = new Map<string, T | null>();
+  readonly after = new Map<string, T | null>();
 
   constructor(
-    readonly tree: TreeData,
-    readonly label: string,
+    private readonly store: Map<string, T>,
+    private readonly removedMsg: string,
+    private readonly missingMsg: string,
   ) {}
 
-  /** Copia editable de una persona (la primera vez guarda el "antes"). */
-  person(id: string): Person {
-    if (this.ap.has(id)) {
-      const p = this.ap.get(id);
-      if (!p) throw new Error(`Persona ${id} eliminada en esta edición`);
-      return p;
+  edit(id: string): T {
+    if (this.after.has(id)) {
+      const r = this.after.get(id);
+      if (!r) throw new Error(`${this.removedMsg} ${id} eliminada en esta edición`);
+      return r;
     }
-    const orig = this.tree.people.get(id);
-    if (!orig) throw new Error(`No existe la persona ${id}`);
-    this.bp.set(id, clone(orig));
-    const copy = clone(orig);
-    this.ap.set(id, copy);
-    return copy;
-  }
-
-  family(id: string): Family {
-    if (this.af.has(id)) {
-      const f = this.af.get(id);
-      if (!f) throw new Error(`Familia ${id} eliminada en esta edición`);
-      return f;
-    }
-    const orig = this.tree.families.get(id);
-    if (!orig) throw new Error(`No existe la familia ${id}`);
-    this.bf.set(id, clone(orig));
-    const copy = clone(orig);
-    this.af.set(id, copy);
+    const orig = this.store.get(id);
+    if (!orig) throw new Error(`No existe ${this.missingMsg} ${id}`);
+    this.before.set(id, structuredClone(orig));
+    const copy = structuredClone(orig);
+    this.after.set(id, copy);
     return copy;
   }
 
   /** Lectura sin marcar como modificado (ve los cambios de esta transacción). */
-  peekPerson(id: string | undefined): Person | undefined {
+  peek(id: string | undefined): T | undefined {
     if (!id) return undefined;
-    if (this.ap.has(id)) return this.ap.get(id) ?? undefined;
-    return this.tree.people.get(id);
+    if (this.after.has(id)) return this.after.get(id) ?? undefined;
+    return this.store.get(id);
+  }
+
+  putNew(r: T) {
+    this.before.set(r.id, null);
+    this.after.set(r.id, r);
+  }
+
+  restore(r: T) {
+    if (!this.before.has(r.id)) this.before.set(r.id, structuredClone(this.store.get(r.id) ?? null));
+    this.after.set(r.id, structuredClone(r));
+  }
+
+  remove(id: string) {
+    this.edit(id);
+    this.after.set(id, null);
+  }
+
+  nextNumber(num: (r: T) => number): number {
+    let max = 0;
+    for (const r of this.store.values()) max = Math.max(max, num(r));
+    for (const r of this.after.values()) if (r) max = Math.max(max, num(r));
+    return max + 1;
+  }
+
+  /** Lo que se tocó pero quedó igual no es un cambio. */
+  dropUnchanged() {
+    for (const [id, r] of this.after) {
+      if (same(r, this.before.get(id))) {
+        this.after.delete(id);
+        this.before.delete(id);
+      }
+    }
+  }
+
+  apply(now: string) {
+    for (const [id, r] of this.after) {
+      if (r) {
+        r.changedAt = now;
+        this.store.set(id, r);
+      } else this.store.delete(id);
+    }
+  }
+}
+
+export class EditTx {
+  private people: Touched<Person>;
+  private families: Touched<Family>;
+
+  constructor(
+    readonly tree: TreeData,
+    readonly label: string,
+  ) {
+    this.people = new Touched(tree.people, 'Persona', 'la persona');
+    this.families = new Touched(tree.families, 'Familia', 'la familia');
+  }
+
+  person(id: string): Person {
+    return this.people.edit(id);
+  }
+
+  family(id: string): Family {
+    return this.families.edit(id);
+  }
+
+  peekPerson(id: string | undefined): Person | undefined {
+    return this.people.peek(id);
   }
 
   peekFamily(id: string | undefined): Family | undefined {
-    if (!id) return undefined;
-    if (this.af.has(id)) return this.af.get(id) ?? undefined;
-    return this.tree.families.get(id);
+    return this.families.peek(id);
   }
 
   putNewPerson(p: Person) {
-    this.bp.set(p.id, null);
-    this.ap.set(p.id, p);
+    this.people.putNew(p);
   }
 
   putNewFamily(f: Family) {
-    this.bf.set(f.id, null);
-    this.af.set(f.id, f);
+    this.families.putNew(f);
   }
 
-  /** Restaura un registro tal cual (papelera). */
   restorePerson(p: Person) {
-    if (!this.bp.has(p.id)) this.bp.set(p.id, clone(this.tree.people.get(p.id) ?? null));
-    this.ap.set(p.id, clone(p));
+    this.people.restore(p);
   }
 
   restoreFamily(f: Family) {
-    if (!this.bf.has(f.id)) this.bf.set(f.id, clone(this.tree.families.get(f.id) ?? null));
-    this.af.set(f.id, clone(f));
+    this.families.restore(f);
   }
 
   removePerson(id: string) {
-    this.person(id);
-    this.ap.set(id, null);
+    this.people.remove(id);
   }
 
   removeFamily(id: string) {
-    this.family(id);
-    this.af.set(id, null);
+    this.families.remove(id);
   }
 
   nextRin(): number {
-    let max = 0;
-    for (const p of this.tree.people.values()) if (p.rin > max) max = p.rin;
-    for (const p of this.ap.values()) if (p && p.rin > max) max = p.rin;
-    return max + 1;
+    return this.people.nextNumber((p) => p.rin);
   }
 
   nextMrin(): number {
-    let max = 0;
-    for (const f of this.tree.families.values()) if (f.mrin > max) max = f.mrin;
-    for (const f of this.af.values()) if (f && f.mrin > max) max = f.mrin;
-    return max + 1;
+    return this.families.nextNumber((f) => f.mrin);
   }
 
-  /** Aplica los cambios al árbol (in situ) y devuelve el registro del cambio. */
   commit(): Change {
-    // Lo que se tocó pero quedó igual no es un cambio.
-    const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
-    for (const [id, p] of this.ap) if (same(p, this.bp.get(id))) (this.ap.delete(id), this.bp.delete(id));
-    for (const [id, f] of this.af) if (same(f, this.bf.get(id))) (this.af.delete(id), this.bf.delete(id));
+    this.people.dropUnchanged();
+    this.families.dropUnchanged();
     const now = new Date().toISOString();
-    for (const [id, p] of this.ap) {
-      if (p) {
-        p.changedAt = now;
-        this.tree.people.set(id, p);
-      } else this.tree.people.delete(id);
-    }
-    for (const [id, f] of this.af) {
-      if (f) {
-        f.changedAt = now;
-        this.tree.families.set(id, f);
-      } else this.tree.families.delete(id);
-    }
+    this.people.apply(now);
+    this.families.apply(now);
+    const after = <T>(m: Map<string, T | null>): [string, T | null][] =>
+      [...m].map(([k, v]) => [k, v && structuredClone(v)]);
     return {
       id: newId(),
       at: now,
       label: this.label,
-      before: { people: [...this.bp], families: [...this.bf] },
-      after: { people: [...this.ap].map(([k, v]) => [k, v && clone(v)]), families: [...this.af].map(([k, v]) => [k, v && clone(v)]) },
+      before: { people: [...this.people.before], families: [...this.families.before] },
+      after: { people: after(this.people.after), families: after(this.families.after) },
     };
   }
 }
 
-/** Aplica un estado (before o after de un Change) directamente al árbol. */
-export function applyState(t: TreeData, s: Change['before']): void {
+export function applyState(t: TreeData, s: Snapshot): void {
   for (const [id, p] of s.people) {
-    if (p) t.people.set(id, clone(p));
+    if (p) t.people.set(id, structuredClone(p));
     else t.people.delete(id);
   }
   for (const [id, f] of s.families) {
-    if (f) t.families.set(id, clone(f));
+    if (f) t.families.set(id, structuredClone(f));
     else t.families.delete(id);
   }
 }
 
-/** Cambio inverso, para deshacer dejando registro en el historial. */
 export function invert(c: Change, label: string): Change {
   return { id: newId(), at: new Date().toISOString(), label, before: c.after, after: c.before };
 }
 
-// ---------------------------------------------------------------------------
-// Operaciones
-
-export interface PersonInit {
-  sex?: Sex;
-  givenNames?: string;
-  surname?: string;
-  surname2?: string;
-  title?: string;
-  suffix?: string;
-}
-
-export function addPerson(tx: EditTx, init: PersonInit = {}): string {
-  const p: Person = {
-    id: newId(),
-    rin: tx.nextRin(),
-    sex: init.sex ?? 'U',
-    givenNames: init.givenNames ?? '',
-    surname: init.surname ?? '',
-    surname2: init.surname2 ?? '',
-    suffix: init.suffix ?? '',
-    title: init.title ?? '',
-    nickname: '',
-    altNames: [],
-    events: [],
-    notes: '',
-    media: [],
-    parents: [],
-    spouseFamilies: [],
-  };
+export function addPerson(tx: EditTx, { sex = 'U', givenNames = '' }: { sex?: Person['sex']; givenNames?: string } = {}): string {
+  const p = blankPerson(newId(), tx.nextRin());
+  p.sex = sex;
+  p.givenNames = givenNames;
   tx.putNewPerson(p);
   return p.id;
 }
@@ -204,16 +202,17 @@ function newFamily(tx: EditTx): Family {
   return f;
 }
 
-/** Crea, actualiza o elimina (si queda vacío) un evento por tipo. */
 export function setEvent(events: LifeEvent[], type: string, dateText: string, place: string): void {
   const i = events.findIndex((e) => e.type === type);
   const d = dateText.trim();
   const pl = place.trim();
   if (!d && !pl) {
-    if (i >= 0 && !events[i]!.note && !events[i]!.cause && !events[i]!.extra?.length) events.splice(i, 1);
-    else if (i >= 0) {
-      delete events[i]!.date;
-      delete events[i]!.place;
+    const old = events[i];
+    if (!old) return;
+    if (!old.note && !old.cause && !old.extra?.length) events.splice(i, 1);
+    else {
+      delete old.date;
+      delete old.place;
     }
     return;
   }
@@ -286,7 +285,7 @@ export function linkSpouse(tx: EditTx, personId: string, spouseId: string, famil
     return f.id;
   }
   const f = newFamily(tx);
-  let pr = roleFor(p);
+  const pr = roleFor(p);
   let sr = roleFor(s);
   if (pr === sr) sr = pr === 'husbandId' ? 'wifeId' : 'husbandId';
   setSpouse(tx, f, pr, personId);
@@ -305,11 +304,10 @@ export function linkChild(tx: EditTx, childId: string, parentId: string, familyI
   return f.id;
 }
 
-function dropFamilyIfEmpty(tx: EditTx, familyId: string) {
+function dropFamilyIfTrivial(tx: EditTx, familyId: string) {
   const f = tx.peekFamily(familyId);
   if (!f) return;
   const members = [f.husbandId, f.wifeId].filter(Boolean).length + f.childIds.length;
-  // Una familia con un solo miembro y sin datos propios no aporta nada.
   const hasData = f.events.length > 0 || f.notes.trim() !== '' || (f.extra?.length ?? 0) > 0;
   if (members === 0 || (members === 1 && !hasData)) {
     for (const id of [f.husbandId, f.wifeId]) {
@@ -331,7 +329,7 @@ export function unlinkChild(tx: EditTx, familyId: string, childId: string) {
   f.childIds = f.childIds.filter((id) => id !== childId);
   const c = tx.person(childId);
   c.parents = c.parents.filter((l) => l.familyId !== familyId);
-  dropFamilyIfEmpty(tx, familyId);
+  dropFamilyIfTrivial(tx, familyId);
 }
 
 export function unlinkSpouse(tx: EditTx, familyId: string, personId: string) {
@@ -340,7 +338,7 @@ export function unlinkSpouse(tx: EditTx, familyId: string, personId: string) {
   if (f.wifeId === personId) delete f.wifeId;
   const p = tx.person(personId);
   p.spouseFamilies = p.spouseFamilies.filter((id) => id !== familyId);
-  dropFamilyIfEmpty(tx, familyId);
+  dropFamilyIfTrivial(tx, familyId);
 }
 
 /** Elimina a una persona y todos sus vínculos. El Change resultante es la entrada de papelera. */
@@ -362,7 +360,7 @@ export function restoreDeleted(tx: EditTx, deletion: Change): string | undefined
   const person = entry?.[1];
   if (!person) return undefined;
   if (tx.peekPerson(person.id)) return person.id;
-  const restored: Person = clone(person);
+  const restored: Person = structuredClone(person);
   restored.parents = [];
   restored.spouseFamilies = [];
   tx.restorePerson(restored);
@@ -373,21 +371,14 @@ export function restoreDeleted(tx: EditTx, deletion: Change): string | undefined
     const asSpouse = snap.husbandId === person.id ? 'husbandId' : snap.wifeId === person.id ? 'wifeId' : undefined;
     if (!asChild && !asSpouse) continue;
     if (!current) {
-      // La familia desapareció: se recrea con los miembros que aún existen.
-      const f: Family = clone(snap);
+      const f: Family = structuredClone(snap);
       f.childIds = f.childIds.filter((c) => c === person.id || tx.peekPerson(c));
       if (f.husbandId && f.husbandId !== person.id && !tx.peekPerson(f.husbandId)) delete f.husbandId;
       if (f.wifeId && f.wifeId !== person.id && !tx.peekPerson(f.wifeId)) delete f.wifeId;
       tx.restoreFamily(f);
-      for (const c of f.childIds) {
-        const cp = tx.person(c);
-        if (!cp.parents.some((l) => l.familyId === famId)) cp.parents.push({ familyId: famId });
-      }
-      for (const s of [f.husbandId, f.wifeId]) {
-        if (s) {
-          const sp = tx.person(s);
-          if (!sp.spouseFamilies.includes(famId)) sp.spouseFamilies.push(famId);
-        }
+      for (const c of f.childIds) linkChildTo(tx, f, c);
+      for (const role of ['husbandId', 'wifeId'] as const) {
+        if (f[role]) setSpouse(tx, f, role, f[role]);
       }
     } else {
       const f = tx.family(famId);

@@ -1,14 +1,15 @@
 // GEDCOM (tal como lo exporta PAF 5) → modelo de GeneaTree.
 
-import type {
-  Family,
-  ImportWarning,
-  LifeEvent,
-  MediaLink,
-  Person,
-  RawNode,
-  Sex,
-  TreeData,
+import {
+  blankPerson,
+  type Family,
+  type ImportWarning,
+  type LifeEvent,
+  type MediaLink,
+  type ParentLink,
+  type Person,
+  type RawNode,
+  type TreeData,
 } from '../model/types';
 import { parseDate } from './dates';
 import { child, childValue, parseLines, toRaw, type GedNode } from './lines';
@@ -21,7 +22,9 @@ export const PERSON_EVENTS = new Set([
 export const FAMILY_EVENTS = new Set([
   'MARR', 'DIV', 'ANUL', 'ENGA', 'MARB', 'MARC', 'MARL', 'MARS', 'DIVF', 'CENS', 'EVEN',
 ]);
-export const REAL_SUFFIX = /^(jr\.?|sr\.?|h\.|hijo|i{1,3}|iv)$/i;
+// El valor de la propia línea de estos tags vuelve a salir como nota del evento al exportar.
+export const ATTRIBUTE_TAGS = new Set(['OCCU', 'EDUC', 'RELI', 'TITL', 'NATI', 'RESI', 'MILI']);
+const REAL_SUFFIX = /^(jr\.?|sr\.?|h\.|hijo|i{1,3}|iv)$/i;
 
 export function importGedcom(text: string): TreeData {
   const { records, badLines } = parseLines(text);
@@ -36,7 +39,6 @@ export function importGedcom(text: string): TreeData {
     preservedTags.set(path, (preservedTags.get(path) ?? 0) + 1);
   };
 
-  // Primera pasada: xref → id estable
   const idOf = new Map<string, string>();
   for (const r of records) {
     if (!r.xref || (r.tag !== 'INDI' && r.tag !== 'FAM')) continue;
@@ -78,7 +80,6 @@ export function importGedcom(text: string): TreeData {
           keep(`${path}.${node.tag}.${c.tag}`, c, (ev.extra ??= []));
       }
     }
-    // Valor en la propia línea (p.ej. "1 OCCU Agricultor")
     if (node.tag !== 'EVEN' && node.value && node.value !== 'Y') {
       ev.note = ev.note ? `${node.value}\n\n${ev.note}` : node.value;
     }
@@ -94,23 +95,7 @@ export function importGedcom(text: string): TreeData {
 
   for (const r of records) {
     if (r.tag === 'INDI' && r.xref) {
-      const p: Person = {
-        id: idOf.get(r.xref)!,
-        rin: Number(r.xref.replace(/\D/g, '')) || 0,
-        sex: 'U',
-        givenNames: '',
-        surname: '',
-        surname2: '',
-        suffix: '',
-        title: '',
-        nickname: '',
-        altNames: [],
-        events: [],
-        notes: '',
-        media: [],
-        parents: [],
-        spouseFamilies: [],
-      };
+      const p = blankPerson(idOf.get(r.xref)!, Number(r.xref.replace(/\D/g, '')) || 0);
       let primaryName = true;
       for (const c of r.children) {
         switch (c.tag) {
@@ -122,21 +107,21 @@ export function importGedcom(text: string): TreeData {
               p.altNames.push({ type: 'NAME', value: c.value.replace(/\//g, '').trim() });
             }
             break;
-          case 'SEX':
-            p.sex = (['M', 'F'].includes(c.value.trim().toUpperCase())
-              ? c.value.trim().toUpperCase()
-              : 'U') as Sex;
+          case 'SEX': {
+            const sex = c.value.trim().toUpperCase();
+            p.sex = sex === 'M' || sex === 'F' ? sex : 'U';
             break;
+          }
           case 'NOTE':
             p.notes = p.notes ? p.notes + '\n\n' + c.value : c.value;
             break;
           case 'OBJE':
-            p.media.push(readMedia(c, (path, n, into) => keep(path, n, into)));
+            p.media.push(readMedia(c, keep));
             break;
           case 'FAMC': {
             const famId = ref(c.value, c);
             if (famId) {
-              const link: Person['parents'][number] = { familyId: famId };
+              const link: ParentLink = { familyId: famId };
               const pedi = childValue(c, 'PEDI');
               if (pedi) link.pedigree = pedi.toLowerCase();
               if (childValue(c, '_PRIMARY') === 'Y') link.primary = true;
@@ -172,14 +157,10 @@ export function importGedcom(text: string): TreeData {
       };
       for (const c of r.children) {
         switch (c.tag) {
-          case 'HUSB': {
-            const id = ref(c.value, c);
-            if (id) f.husbandId = id;
-            break;
-          }
+          case 'HUSB':
           case 'WIFE': {
             const id = ref(c.value, c);
-            if (id) f.wifeId = id;
+            if (id) f[c.tag === 'HUSB' ? 'husbandId' : 'wifeId'] = id;
             break;
           }
           case 'CHIL': {
@@ -212,28 +193,15 @@ export function importGedcom(text: string): TreeData {
     }
   }
 
-  for (const p of people.values()) {
-    for (const ev of p.events) {
+  const warnUnparsed = (events: LifeEvent[], owner: Pick<ImportWarning, 'personId' | 'familyId'>) => {
+    for (const ev of events) {
       if (ev.date && !ev.date.ok) {
-        warnings.push({
-          kind: 'unparsed-date',
-          personId: p.id,
-          message: `${ev.type}: "${ev.date.text}"`,
-        });
+        warnings.push({ kind: 'unparsed-date', ...owner, message: `${ev.type}: "${ev.date.text}"` });
       }
     }
-  }
-  for (const f of families.values()) {
-    for (const ev of f.events) {
-      if (ev.date && !ev.date.ok) {
-        warnings.push({
-          kind: 'unparsed-date',
-          familyId: f.id,
-          message: `${ev.type}: "${ev.date.text}"`,
-        });
-      }
-    }
-  }
+  };
+  for (const p of people.values()) warnUnparsed(p.events, { personId: p.id });
+  for (const f of families.values()) warnUnparsed(f.events, { familyId: f.id });
 
   return { people, families, warnings, preservedTags };
 }
@@ -243,11 +211,10 @@ function readName(
   node: GedNode,
   keep: (path: string, n: GedNode) => void,
 ): void {
-  // "Juan Pablo /Ficticio/ Inventado"
-  const m = /^([^/]*)(?:\/([^/]*)\/?)?(.*)$/.exec(node.value) ?? [];
-  let given = (m[1] ?? '').trim();
-  let surname = (m[2] ?? '').trim();
-  const after = (m[3] ?? '').trim();
+  const m = /^(?<given>[^/]*)(?:\/(?<surname>[^/]*)\/?)?(?<after>.*)$/.exec(node.value)?.groups;
+  let given = (m?.given ?? '').trim();
+  let surname = (m?.surname ?? '').trim();
+  const after = (m?.after ?? '').trim();
   let hasGivn = false;
   let hasNsfx = false;
   for (const c of node.children) {
