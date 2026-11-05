@@ -30,20 +30,17 @@ test('F-11 la fecha se interpreta en vivo y lo no entendido se avisa', async ({ 
   await death.fill('en invierno');
   await expect(dialog(page)).toContainText('No se entiende como fecha; se guardará tal cual');
   await save(page);
-  // Se guardó tal cual y aparece en "Fechas por revisar"
   await expect(page.getByRole('button', { name: 'Fechas por revisar (2)' })).toBeVisible();
 });
 
 test('F-12 agregar madre nueva con apellido sugerido', async ({ page }) => {
   await page.getByRole('button', { name: '＋ Agregar madre' }).click();
   await expect(dialog(page)).toContainText('Agregar madre de Juan Pablo Ficticio Inventado');
-  // Costumbre hispana: el apellido de la madre es el materno del hijo
   await expect(page.getByLabel('Apellido paterno', { exact: true })).toHaveValue('Inventado');
   await expect(page.getByLabel('Sexo', { exact: true })).toHaveValue('F');
   await page.getByLabel('Nombres', { exact: true }).fill('Rosa');
   await save(page);
   await expect(page.locator('.mom')).toContainText('Rosa Inventado');
-  // Completa la familia existente (con el padre), no crea otra
   await page.keyboard.press('m');
   await expect(page.locator('.spouse')).toContainText('Capitán Diego Antiguo');
 });
@@ -111,7 +108,6 @@ test('F-17 los cambios sobreviven a recargar la página', async ({ page }) => {
   await page.getByRole('button', { name: '＋ Agregar hijo/a' }).click();
   await page.getByLabel('Nombres', { exact: true }).fill('Persistente');
   await save(page);
-  // La selección queda en el hijo nuevo; Inicio vuelve a la persona principal.
   await page.keyboard.press('Home');
   await page.keyboard.press('Enter');
   await page.getByLabel('Notas', { exact: true }).fill('Nota editada.');

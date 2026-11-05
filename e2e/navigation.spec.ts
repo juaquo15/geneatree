@@ -23,7 +23,6 @@ test('F-05 teclas de PAF: F, C, Ctrl+Inicio, Ctrl+S', async ({ page }) => {
   await expect(primary(page)).toContainText('Juan Pablo');
   await page.keyboard.press('c');
   await expect(primary(page)).toContainText('Pedro Ficticio Ejemplo');
-  // C desde el padre vuelve al último hijo visitado
   await page.keyboard.press('f');
   await page.keyboard.press('c');
   await expect(primary(page)).toContainText('Pedro');

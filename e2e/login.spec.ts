@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Build con login obligatorio (puerto 4174). El servidor de Supabase se simula.
+// Supabase simulado.
 test.use({ baseURL: 'http://localhost:4174' });
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');

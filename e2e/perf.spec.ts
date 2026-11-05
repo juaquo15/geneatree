@@ -13,6 +13,7 @@ const BUDGET = {
   searchNotes: 1500,
   saveEdit: 500,
 };
+const TYPING_DELAY_MS = 200;
 
 test('P-01 metas de rendimiento con CPU ×6', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page);
@@ -35,7 +36,6 @@ test('P-01 metas de rendimiento con CPU ×6', async ({ page }) => {
   await expect(primary).toBeVisible({ timeout: 30_000 });
   results.openFromCache = Date.now() - t0;
 
-  // Navegación medida dentro de la página: tecla → pantalla redibujada.
   const before = await primary.innerText();
   results.navigate = await page.evaluate(async () => {
     const t = performance.now();
@@ -50,7 +50,7 @@ test('P-01 metas de rendimiento con CPU ×6', async ({ page }) => {
   await q.fill('angamos');
   t0 = Date.now();
   await expect(page.getByRole('dialog').locator('mark').first()).toBeVisible({ timeout: 30_000 });
-  results.searchNotes = Date.now() - t0 - 200; // menos la espera intencional al teclear
+  results.searchNotes = Date.now() - t0 - TYPING_DELAY_MS;
   await page.keyboard.press('Escape');
 
   await page.keyboard.press('Enter');
@@ -60,7 +60,6 @@ test('P-01 metas de rendimiento con CPU ×6', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Guardado ✓')).toBeVisible({ timeout: 30_000 });
   results.saveEdit = Date.now() - t0;
-  // dejar el árbol como estaba
   await page.keyboard.press('Control+z');
 
   console.log('P-01 (ms):', JSON.stringify(results));

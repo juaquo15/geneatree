@@ -23,10 +23,8 @@ test('S-04 contenido malicioso en el GEDCOM se muestra como texto', async ({ pag
   await expect(sheet.getByLabel('Notas', { exact: true })).toHaveValue(/<script>window.__xss=4<\/script>/);
   await expect(sheet.getByLabel('Lugar de Nacimiento', { exact: true })).toHaveValue('javascript:window.__xss=3');
   await expect(sheet).toContainText('<b onmouseover="window.__xss=8">foto</b>');
-  // Nada del contenido se convirtió en elementos HTML
   await expect(sheet.locator('img, script, svg, a[href^="javascript"], b')).toHaveCount(0);
   await sheet.getByText('<b onmouseover').hover();
-  // Buscar también muestra fragmentos de notas: deben seguir siendo texto
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+f');
   await page.getByLabel('Buscar', { exact: true }).fill('script');
