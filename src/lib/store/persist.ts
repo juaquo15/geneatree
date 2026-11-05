@@ -5,6 +5,7 @@ import type { Family, Person, TreeData } from '../model/types';
 
 const DB_NAME = 'geneatree';
 const VERSION = 2;
+const ALL = ['people', 'families', 'changes', 'trash'];
 
 export interface TrashEntry {
   id: string;
@@ -37,7 +38,7 @@ function open(): Promise<IDBDatabase> {
     r.onupgradeneeded = (e) => {
       const db = r.result;
       const t = r.transaction!;
-      for (const name of ['people', 'families', 'changes', 'trash']) {
+      for (const name of ALL) {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' });
       }
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
@@ -62,8 +63,8 @@ function open(): Promise<IDBDatabase> {
 
 export async function saveTree(tree: TreeData): Promise<void> {
   const db = await open();
-  const t = db.transaction(['people', 'families', 'changes', 'trash'], 'readwrite');
-  for (const s of ['people', 'families', 'changes', 'trash']) t.objectStore(s).clear();
+  const t = db.transaction(ALL, 'readwrite');
+  for (const s of ALL) t.objectStore(s).clear();
   const ps = t.objectStore('people');
   for (const p of tree.people.values()) ps.put(p);
   const fs = t.objectStore('families');
@@ -89,7 +90,7 @@ export async function loadTree(): Promise<TreeData | undefined> {
 
 export async function saveChange(change: Change, trash?: TrashEntry): Promise<void> {
   const db = await open();
-  const t = db.transaction(['people', 'families', 'changes', 'trash'], 'readwrite');
+  const t = db.transaction(ALL, 'readwrite');
   const ps = t.objectStore('people');
   for (const [id, p] of change.after.people) {
     if (p) ps.put(p);
@@ -131,8 +132,5 @@ export async function removeTrash(id: string): Promise<void> {
 }
 
 export async function clearTree(): Promise<void> {
-  const db = await open();
-  const t = db.transaction(['people', 'families', 'changes', 'trash'], 'readwrite');
-  for (const s of ['people', 'families', 'changes', 'trash']) t.objectStore(s).clear();
-  await done(t);
+  await saveTree({ people: new Map(), families: new Map(), warnings: [], preservedTags: new Map() });
 }

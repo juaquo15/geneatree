@@ -5,6 +5,7 @@
 import type { TreeData } from '../model/types';
 import { getPerson } from '../model/tree';
 import { applyState, EditTx, invert, restoreDeleted, type Change } from '../model/edit';
+import { safe } from './safe';
 import { loadTrash, loadTree, removeTrash, saveChange, saveTree, type TrashEntry } from './persist';
 
 export type View = 'family' | 'pedigree' | 'individual';
@@ -24,20 +25,8 @@ export type Dialog =
   | { type: 'review-dates' }
   | { type: 'trash' };
 
-function readPref(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function writePref(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // modo privado: la preferencia solo dura la sesión
-  }
-}
+const readPref = (key: string) => safe(() => localStorage.getItem(key), null);
+const writePref = (key: string, value: string) => safe(() => localStorage.setItem(key, value), undefined);
 
 const UNDO_LIMIT = 50;
 
@@ -86,7 +75,7 @@ class AppState {
     const worker = new Worker(new URL('../gedcom/import.worker.ts', import.meta.url), {
       type: 'module',
     });
-    worker.onmessage = async (e) => {
+    worker.onmessage = (e) => {
       worker.terminate();
       if (!e.data.ok) {
         this.error = `No se pudo leer el archivo: ${e.data.error}`;
@@ -112,7 +101,6 @@ class AppState {
           this.saving = false;
           console.info(`[GeneaTree] copia local guardada en ${Math.round(performance.now() - t0)} ms`);
         });
-      await this.pendingSave;
     };
     worker.postMessage(file);
   }
