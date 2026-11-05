@@ -1,20 +1,10 @@
 // Modelo → GEDCOM 5.5. La prueba de ida y vuelta compara el modelo, no el texto.
 
 import type { LifeEvent, MediaLink, Person, RawNode, TreeData } from '../model/types';
-import { FAMILY_EVENTS, PERSON_EVENTS } from './import';
-
-export interface GedLine {
-  level: number;
-  xref?: string;
-  tag: string;
-  value: string;
-}
+import { ATTRIBUTE_TAGS, FAMILY_EVENTS, PERSON_EVENTS } from './import';
 
 const MAX_LINE = 240;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-// El importer lee el valor de la propia línea de estos tags como nota del evento.
-const ATTRIBUTE_TAGS = new Set(['OCCU', 'EDUC', 'RELI', 'TITL', 'NATI', 'RESI', 'MILI']);
 
 /** Parte `text` en trozos de a lo sumo `size` unidades sin cortar un par sustituto. */
 function chunk(text: string, size: number): string[] {
@@ -31,19 +21,15 @@ function chunk(text: string, size: number): string[] {
 }
 
 /** Único lugar que conoce CONT/CONC: saltos de línea → CONT, líneas largas → CONC. */
-function pushLine(out: string[], { level, xref, tag, value }: GedLine): void {
+function pushNode(out: string[], n: RawNode, level: number): void {
   const emit = (prefix: string, text: string) => {
     const [first = '', ...more] = chunk(text, Math.max(40, MAX_LINE - prefix.length - 1));
     out.push(first ? `${prefix} ${first}` : prefix);
     for (const m of more) out.push(`${level + 1} CONC ${m}`);
   };
-  const [first = '', ...rest] = value.replace(/\r\n|\r/g, '\n').split('\n');
-  emit(`${level}${xref ? ` ${xref}` : ''} ${tag}`, first);
+  const [first = '', ...rest] = n.value.replace(/\r\n|\r/g, '\n').split('\n');
+  emit(`${level}${n.xref ? ` ${n.xref}` : ''} ${n.tag}`, first);
   for (const line of rest) emit(`${level + 1} CONT`, line);
-}
-
-function pushNode(out: string[], n: RawNode, level: number): void {
-  pushLine(out, { level, xref: n.xref, tag: n.tag, value: n.value });
   for (const c of n.children) pushNode(out, c, level + 1);
 }
 

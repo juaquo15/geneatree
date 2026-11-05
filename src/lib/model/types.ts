@@ -73,6 +73,24 @@ export interface Person {
   extra?: RawNode[];
 }
 
+export const blankPerson = (id: string, rin: number): Person => ({
+  id,
+  rin,
+  sex: 'U',
+  givenNames: '',
+  surname: '',
+  surname2: '',
+  suffix: '',
+  title: '',
+  nickname: '',
+  altNames: [],
+  events: [],
+  notes: '',
+  media: [],
+  parents: [],
+  spouseFamilies: [],
+});
+
 export interface Family {
   id: string;
   /** Marriage Record ID Number (F1934 → 1934). */
