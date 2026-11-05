@@ -34,3 +34,6 @@ Thumbs.db
 # Playwright
 test-results/
 playwright-report/
+
+# Configuración local de Claude Code y enlaces a .agents/
+.claude/
