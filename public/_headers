@@ -1,6 +1,5 @@
 # Encabezados de seguridad para Cloudflare Pages.
 # Una sola regla para la CSP: si varias reglas coinciden, Cloudflare une los valores.
-# connect-src permite solo nuestro proyecto de Supabase.
 
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://adskigywzhhissutvgqj.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'

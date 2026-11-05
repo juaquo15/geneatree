@@ -1,7 +1,7 @@
 name: Mantener activo Supabase
 
 # El plan gratuito pausa el proyecto tras 7 días sin actividad. Una consulta
-# liviana cada 3 días (a más tardar cada 4 al cambiar de mes) lo evita.
+# liviana cada 3 días lo evita.
 # GitHub desactiva las acciones programadas si el repositorio pasa 60 días sin
 # actividad: si pasa, se reactivan en la pestaña Actions.
 
@@ -13,7 +13,6 @@ on:
 permissions: {}
 
 env:
-  # Ambos valores son públicos por diseño (van dentro de la app publicada).
   SUPABASE_URL: https://adskigywzhhissutvgqj.supabase.co
   SUPABASE_PUBLISHABLE_KEY: sb_publishable_5JiBdhO9KnJBQDrEZznW7A_MeglCQXp
 
