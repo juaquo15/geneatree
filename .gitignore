@@ -1,9 +1,7 @@
 # --- Datos genealógicos reales: NUNCA al repositorio ---
 # Contienen información personal de personas vivas.
-*.paf
-*.ged
-*.GED
-*.PAF
+*.[pP][aA][fF]
+*.[gG][eE][dD]
 genes/
 private/
 # Las pruebas usan solo datos inventados en tests/fixtures
