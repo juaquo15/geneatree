@@ -51,7 +51,10 @@
       return;
     }
     if (typing && app.view !== 'individual') return;
-    if (e.key === 'Enter' && !e.ctrlKey && app.view !== 'individual' && app.selectedId && !target.closest('button.add, button.marriage, .row.add')) {
+    // Sobre otro control enfocado, Enter debe pulsar ese control.
+    const control = target.closest('button, a[href], input, select, textarea, summary, [contenteditable]');
+    const onOtherControl = control !== null && !control.hasAttribute('data-person');
+    if (e.key === 'Enter' && !e.ctrlKey && app.view !== 'individual' && app.selectedId && !onOtherControl) {
       e.preventDefault();
       app.dialog = { type: 'edit-person', personId: app.selectedId };
       return;
