@@ -79,6 +79,11 @@
     font: inherit; background: none; border: none; padding: 0;
     color: var(--link); text-decoration: underline; cursor: pointer; text-align: left;
   }
+  :global(dialog .intro) { margin-top: 0; color: var(--muted); }
+  :global(dialog .colhead) { font-size: 0.8em; color: var(--muted); }
+  :global(dialog .none) { color: var(--muted); }
+  :global(dialog h3) { font-size: 1em; margin: 1em 0 0.4em; border-bottom: 1px solid var(--line-soft); }
+  :global(dialog textarea) { width: 100%; resize: vertical; }
   :global(dialog input, dialog textarea, dialog select) {
     font: inherit;
     padding: 0.2em 0.4em;

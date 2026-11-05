@@ -100,15 +100,4 @@
     text-overflow: ellipsis;
     max-width: 100%;
   }
-  .flag {
-    position: absolute;
-    top: 0;
-    right: 0;
-    border-style: solid;
-    border-width: 0 0.7em 0.7em 0;
-    border-color: transparent var(--ink) transparent transparent;
-  }
-  .selected .flag {
-    border-right-color: var(--sel-ink);
-  }
 </style>

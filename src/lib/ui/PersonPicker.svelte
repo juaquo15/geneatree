@@ -14,7 +14,6 @@
   let active = $state(0);
   const MAX = 50;
 
-  // Claves de búsqueda una sola vez por árbol.
   const index = $derived([...app.tree!.people.values()].map((p) => [sortName(p) + ' ' + p.rin, p] as const));
 
   const results = $derived.by(() => {
@@ -72,5 +71,5 @@
   }
   li button.active, li button:hover { background: var(--sel); color: var(--sel-ink); }
   small { opacity: 0.8; white-space: nowrap; }
-  .none { padding: 0.2em 0.5em; color: var(--muted); }
+  .none { padding: 0.2em 0.5em; }
 </style>

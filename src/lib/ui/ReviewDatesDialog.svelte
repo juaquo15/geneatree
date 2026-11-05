@@ -32,7 +32,6 @@
 </Modal>
 
 <style>
-  .intro { margin-top: 0; color: var(--muted); }
   table { width: 100%; border-collapse: collapse; }
   th, td { text-align: left; padding: 0.2em 0.5em 0.2em 0; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
   th { font-size: 0.85em; color: var(--muted); }

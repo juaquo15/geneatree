@@ -17,16 +17,13 @@
   let { personId, relation = { kind: 'none' } }: Props = $props();
 
   const t = app.tree!;
-  // El formulario parte de una copia; el diálogo se recrea si cambia la persona.
   const original = untrack(() => (personId ? t.people.get(personId) : undefined));
   const isNew = !original;
 
   const STANDARD = ['BIRT', 'CHR', 'DEAT', 'BURI'] as const;
-  const OTHER_TYPES = Object.keys(EVENT_LABELS).filter(
-    (k) => !(STANDARD as readonly string[]).includes(k) && !['MARR', 'DIV', 'ENGA'].includes(k),
-  );
+  const isStd = (type: string) => (STANDARD as readonly string[]).includes(type);
+  const OTHER_TYPES = Object.keys(EVENT_LABELS).filter((k) => !isStd(k) && !['MARR', 'DIV', 'ENGA'].includes(k));
 
-  // --- Valores iniciales ---
   function defaults(): Partial<Person> {
     const d: Partial<Person> = {};
     if (relation.kind === 'father' || relation.kind === 'mother') {
@@ -66,7 +63,7 @@
   );
   let others = $state(
     (original?.events ?? [])
-      .filter((e) => !(STANDARD as readonly string[]).includes(e.type))
+      .filter((e) => !isStd(e.type))
       .map((e) => ({ orig: e as LifeEvent | undefined, type: e.type, date: e.date?.text ?? '', place: e.place ?? '' })),
   );
 
@@ -75,32 +72,18 @@
   let confirmDelete = $state(false);
   let problem = $state('');
 
-  const anchorName = $derived.by(() => {
-    switch (relation.kind) {
-      case 'father':
-      case 'mother':
-        return fullName(t.people.get(relation.childId));
-      case 'spouse':
-        return fullName(t.people.get(relation.personId));
-      case 'child':
-        return fullName(t.people.get(relation.parentId));
-      default:
-        return '';
-    }
-  });
+  const RELATION_WORD = { father: 'padre', mother: 'madre', spouse: 'cónyuge', child: 'hijo/a', none: '' };
+  const anchorId = $derived(
+    'childId' in relation ? relation.childId : 'personId' in relation ? relation.personId : 'parentId' in relation ? relation.parentId : undefined,
+  );
+  const anchorName = $derived(anchorId ? fullName(t.people.get(anchorId)) : '');
 
   const heading = $derived(
     !isNew
       ? `Editar persona · RIN ${original!.rin}`
-      : relation.kind === 'father'
-        ? `Agregar padre de ${anchorName}`
-        : relation.kind === 'mother'
-          ? `Agregar madre de ${anchorName}`
-          : relation.kind === 'spouse'
-            ? `Agregar cónyuge de ${anchorName}`
-            : relation.kind === 'child'
-              ? `Agregar hijo/a de ${anchorName}`
-              : 'Agregar persona sin vínculos',
+      : relation.kind === 'none'
+        ? 'Agregar persona sin vínculos'
+        : `Agregar ${RELATION_WORD[relation.kind]} de ${anchorName}`,
   );
 
   const close = () => (app.dialog = undefined);
@@ -118,7 +101,7 @@
       notes,
     });
     for (const k of STANDARD) setEvent(p.events, k, std[k].date, std[k].place);
-    const kept = p.events.filter((e) => (STANDARD as readonly string[]).includes(e.type));
+    const kept = p.events.filter((e) => isStd(e.type));
     for (const o of others) {
       const date = o.date.trim();
       const place = o.place.trim();
@@ -179,21 +162,6 @@
     }
   }
 
-  // --- Elegir persona existente ---
-  const excludeIds = $derived.by(() => {
-    switch (relation.kind) {
-      case 'father':
-      case 'mother':
-        return [relation.childId];
-      case 'spouse':
-        return [relation.personId];
-      case 'child':
-        return [relation.parentId];
-      default:
-        return [];
-    }
-  });
-
   /** Matrimonios del padre/madre elegido donde podría encajar el hijo. */
   const familyOptions = $derived.by(() => {
     if (!picked || (relation.kind !== 'father' && relation.kind !== 'mother')) return [];
@@ -212,17 +180,13 @@
     problem = '';
     const p = picked!;
     try {
-      app.edit(`Vincular: ${fullName(p)} como ${relationWord()} de ${anchorName}`, (tx) => link(tx, p.id, familyId));
+      app.edit(`Vincular: ${fullName(p)} como ${RELATION_WORD[relation.kind]} de ${anchorName}`, (tx) => link(tx, p.id, familyId));
       app.selectedId = p.id;
       close();
     } catch (e) {
       problem = String(e instanceof Error ? e.message : e);
       mode = 'form';
     }
-  }
-
-  function relationWord() {
-    return { father: 'padre', mother: 'madre', spouse: 'cónyuge', child: 'hijo/a', none: '' }[relation.kind];
   }
 
   function remove() {
@@ -254,7 +218,7 @@
     {/if}
 
     {#if mode === 'pick'}
-      <PersonPicker onpick={pick} exclude={excludeIds} label="Buscar" />
+      <PersonPicker onpick={pick} exclude={anchorId ? [anchorId] : []} label="Buscar" />
     {:else if mode === 'pick-family' && picked}
       <p>{fullName(picked)} tiene {familyOptions.length === 1 ? 'un matrimonio' : 'varios matrimonios'}. ¿De cuál es hijo/a {anchorName}?</p>
       <div class="options">
@@ -346,14 +310,11 @@
   .names { grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); align-items: center; }
   .events { grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1.3fr) 2.2em; }
   .events > label, .events > select { padding-top: 0.2em; }
-  .colhead { font-size: 0.8em; color: var(--muted); }
-  h3 { font-size: 1em; margin: 1em 0 0.4em; border-bottom: 1px solid var(--line-soft); }
-  textarea { width: 100%; line-height: 1.5; resize: vertical; }
+  textarea { line-height: 1.5; }
   .choice { margin: 0 0 0.8em; padding: 0.4em 0.6em; background: var(--info-bg); }
   .options { display: flex; flex-direction: column; gap: 0.4em; align-items: flex-start; }
-  .problem { color: var(--warn-ink); background: var(--warn-bg); padding: 0.3em 0.6em; }
-  .left { margin-right: auto; }
-  .confirm { margin-right: auto; }
+  .problem { padding: 0.3em 0.6em; }
+  .left, .confirm { margin-right: auto; }
   .media small { color: var(--muted); }
   @media (max-width: 760px) {
     .names { grid-template-columns: max-content minmax(0, 1fr); }

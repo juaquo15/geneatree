@@ -7,14 +7,10 @@
   let entries = $state.raw<TrashEntry[] | undefined>();
   let error = $state('');
 
-  async function load() {
-    try {
-      entries = await app.trash();
-    } catch (e) {
-      error = String(e);
-    }
-  }
-  void load();
+  app.trash().then(
+    (list) => (entries = list),
+    (e) => (error = String(e)),
+  );
 
   async function restore(e: TrashEntry) {
     await app.restoreFromTrash(e);
@@ -45,10 +41,7 @@
 </Modal>
 
 <style>
-  .intro { margin-top: 0; color: var(--muted); }
   ul { list-style: none; margin: 0; padding: 0; }
   li { display: flex; justify-content: space-between; align-items: center; gap: 1em; padding: 0.3em 0; border-bottom: 1px solid var(--line-soft); }
   small { color: var(--muted); }
-  .none { color: var(--muted); }
-  .problem { color: var(--warn-ink); background: var(--warn-bg); }
 </style>

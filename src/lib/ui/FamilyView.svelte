@@ -10,8 +10,9 @@
     spouseFamilies,
     spouseIn,
   } from '../model/tree';
-  import { birthDate, eventText, fullName, PEDIGREE_LABELS } from '../model/format';
+  import { birthDate, fullName, PEDIGREE_LABELS } from '../model/format';
   import { moveChild } from '../model/edit';
+  import type { Person } from '../model/types';
   import PersonBox from './PersonBox.svelte';
 
   const t = $derived(app.tree!);
@@ -38,7 +39,6 @@
   const add = {
     father: () => p && (app.dialog = { type: 'add-person', relation: { kind: 'father', childId: p.id } }),
     mother: () => p && (app.dialog = { type: 'add-person', relation: { kind: 'mother', childId: p.id } }),
-    // Si la familia mostrada no tiene cónyuge, se completa esa misma familia.
     spouse: () =>
       p && (app.dialog = { type: 'add-person', relation: { kind: 'spouse', personId: p.id, familyId: fam && !spouse ? fam.id : undefined } }),
     otherSpouse: () => p && (app.dialog = { type: 'add-person', relation: { kind: 'spouse', personId: p.id } }),
@@ -51,7 +51,6 @@
     return link?.pedigree ? (PEDIGREE_LABELS[link.pedigree] ?? link.pedigree) : '';
   }
 
-  // Navegación con teclado (PAF 5): flechas, Inicio/Fin, F, M, C, Enter.
   const leftCol = $derived([p?.id, spouse?.id, ...kids.map((k) => k.id)].filter(Boolean) as string[]);
   const rightCol = $derived([dad?.id, mom?.id].filter(Boolean) as string[]);
 
@@ -61,7 +60,6 @@
     const inLeft = leftCol.indexOf(sel);
     const inRight = rightCol.indexOf(sel);
     const move = (id: string | undefined) => id && (app.selectedId = id);
-    // Alt+↑/↓ reordena al hijo seleccionado
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && fam && fam.childIds.includes(sel)) {
       const famId = fam.id;
       app.edit('Mover hijo', (tx) => moveChild(tx, famId, sel, e.key === 'ArrowUp' ? -1 : 1));
@@ -109,6 +107,12 @@
   }
 </script>
 
+{#snippet promote(cls: string, person: Person | undefined, label: string, glyph: string)}
+  {#if person}
+    <button class="arrow {cls}" onclick={() => app.makePrimary(person.id)} aria-label={label}>{glyph}</button>
+  {/if}
+{/snippet}
+
 {#if p}
   <section class="family" aria-label="Vista de familia">
     <div class="primary">
@@ -135,20 +139,14 @@
     <div class="spouse">
       <PersonBox person={spouse} placeholder="Cónyuge" onadd={add.spouse} />
     </div>
-    {#if spouse}
-      <button class="arrow spouse-arrow" onclick={() => app.makePrimary(spouse.id)} aria-label="Llevar cónyuge a posición principal">◂</button>
-    {/if}
+    {@render promote('spouse-arrow', spouse, 'Llevar cónyuge a posición principal', '◂')}
 
     <h2 class="parents-label">Padres</h2>
     <div class="connector" aria-hidden="true"></div>
     <div class="dad"><PersonBox person={dad} placeholder="Padre" onadd={add.father} /></div>
     <div class="mom"><PersonBox person={mom} placeholder="Madre" onadd={add.mother} /></div>
-    {#if dad}
-      <button class="arrow dad-arrow" onclick={() => app.makePrimary(dad.id)} aria-label="Llevar padre a posición principal (F)">▸</button>
-    {/if}
-    {#if mom}
-      <button class="arrow mom-arrow" onclick={() => app.makePrimary(mom.id)} aria-label="Llevar madre a posición principal (M)">▸</button>
-    {/if}
+    {@render promote('dad-arrow', dad, 'Llevar padre a posición principal (F)', '▸')}
+    {@render promote('mom-arrow', mom, 'Llevar madre a posición principal (M)', '▸')}
 
     <div class="children">
       <div class="children-head">
@@ -179,7 +177,7 @@
             </button>
           </li>
         {/each}
-        <li class="add-row">
+        <li>
           <button type="button" class="row add" onclick={add.child}>
             <span class="num"></span><span>＋ Agregar hijo/a</span>
           </button>
@@ -239,7 +237,6 @@
   .spouse { grid-area: spouse; }
   .spouse-arrow { grid-area: spa; }
   .parents-label { grid-area: plabel; padding-left: 0.4em; align-self: end; }
-  /* Corchete que une a la persona principal con sus padres. */
   .connector {
     grid-area: c;
     position: relative;
@@ -266,18 +263,7 @@
   .mom { grid-area: mom; align-self: start; }
   .dad-arrow { grid-area: dada; }
   .mom-arrow { grid-area: moma; align-self: start; }
-  .arrow {
-    width: 1.8em;
-    height: 1.8em;
-    margin: auto 0.3em;
-    border: 1px solid var(--line);
-    background: var(--btn);
-    color: var(--ink);
-    font: inherit;
-    font-size: 0.8em;
-    cursor: pointer;
-    padding: 0;
-  }
+  .arrow { margin: auto 0.3em; }
   .arrow.hollow { color: var(--muted); }
   .mini {
     font: inherit;
@@ -320,12 +306,10 @@
   .children-list li {
     display: flex;
     align-items: center;
-    position: relative;
   }
   .child-arrow {
     flex: none;
     margin: 0 0.25em;
-    position: relative;
   }
   .row {
     flex: 1;
@@ -334,22 +318,13 @@
     color: inherit;
     font: inherit;
     text-align: left;
-    padding: 0.2em 0.4em;
+    padding: 0.3em 0.4em;
+    position: relative;
     cursor: pointer;
   }
   li.selected .row { background: var(--sel); color: var(--sel-ink); }
   .row:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
   .kname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row { position: relative; padding-top: 0.3em; padding-bottom: 0.3em; }
-  .flag {
-    position: absolute;
-    top: 0;
-    right: 0;
-    border-style: solid;
-    border-width: 0 0.7em 0.7em 0;
-    border-color: transparent var(--ink) transparent transparent;
-  }
-  li.selected .flag { border-right-color: var(--sel-ink); }
   .mini:disabled { color: var(--muted); cursor: default; }
 
   @media (max-width: 760px) {
