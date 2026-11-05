@@ -14,8 +14,6 @@
   let probe: HTMLDivElement | undefined = $state();
   let searchInput: HTMLInputElement | undefined = $state();
 
-  // Ordenar 32 mil personas cuesta; solo se recalcula si cambia el árbol o el criterio.
-  // La misma clave sirve para ordenar y para la búsqueda binaria.
   const byName = $derived.by(() => {
     const keyed = [...app.tree!.people.values()].map((p) => [sortName(p), p] as const);
     keyed.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1].rin - b[1].rin));
@@ -24,7 +22,6 @@
   const sorted = $derived(
     sortBy === 'rin' ? [...app.tree!.people.values()].sort((a, b) => a.rin - b.rin) : byName.people,
   );
-  const keys = $derived(byName.keys);
 
   const selIndex = $derived(sorted.findIndex((p) => p.id === app.selectedId));
   const OVERSCAN = 8;
@@ -36,7 +33,6 @@
     if (probe) rowH = probe.getBoundingClientRect().height || 32;
   });
 
-  // Al entrar, mostrar a la persona seleccionada.
   $effect(() => {
     if (list && selIndex >= 0) scrollIntoView(selIndex);
   });
@@ -49,23 +45,24 @@
   }
 
   function selectIndex(i: number) {
-    const p = sorted[Math.max(0, Math.min(sorted.length - 1, i))];
+    const j = Math.max(0, Math.min(sorted.length - 1, i));
+    const p = sorted[j];
     if (!p) return;
     app.selectedId = p.id;
-    scrollIntoView(sorted.indexOf(p));
+    scrollIntoView(j);
   }
 
   /** Escribir salta a la primera coincidencia (apellido, luego nombre), como PAF. */
   function jump() {
     const q = fold(query).replace(/,/g, ' ').replace(/\s+/g, ' ');
     if (!q) return;
+    const { keys } = byName;
     if (sortBy === 'rin' || /^\d+$/.test(q)) {
       const rin = Number(q);
       const i = sorted.findIndex((p) => p.rin === rin);
       if (i >= 0) selectIndex(i);
       return;
     }
-    // búsqueda binaria por prefijo
     let lo = 0;
     let hi = keys.length;
     while (lo < hi) {
@@ -76,7 +73,6 @@
     if (lo < keys.length && keys[lo]!.startsWith(q)) {
       selectIndex(lo);
     } else {
-      // Si no coincide el prefijo, buscar las palabras en cualquier orden.
       const words = q.split(' ');
       const i = keys.findIndex((k) => words.every((w) => k.includes(w)));
       if (i >= 0) selectIndex(i);
@@ -104,7 +100,6 @@
         return true;
       }
     }
-    // Teclear letras lleva al buscador.
     if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && e.target !== searchInput) {
       searchInput?.focus();
     }
@@ -149,6 +144,7 @@
     <div style="height:{sorted.length * rowH}px; position:relative">
       {#each visible as p, k (p.id)}
         {@const b = birthParts(p)}
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div
           class="row item"
           class:selected={p.id === app.selectedId}
@@ -158,7 +154,6 @@
           style="top:{(first + k) * rowH}px"
           onclick={() => (app.selectedId = p.id)}
           ondblclick={() => open(p)}
-          onkeydown={() => {}}
         >
           <span class="rin">{p.rin}</span>
           <span class="name">{listName(p)}</span>
