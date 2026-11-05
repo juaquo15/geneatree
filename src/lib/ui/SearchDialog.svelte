@@ -52,6 +52,7 @@
   }
 
   function oninput() {
+    active = 0;
     clearTimeout(timer);
     timer = setTimeout(() => {
       debounced = query;
