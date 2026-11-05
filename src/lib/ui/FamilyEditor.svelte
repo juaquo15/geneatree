@@ -27,13 +27,18 @@
   const close = () => (app.dialog = undefined);
   const names = $derived([husband, wife].filter(Boolean).map((p) => fullName(p)).join(' y '));
 
-  function save() {
+  /** Sin cambios en los campos, la edición no queda registrada. */
+  function applyFields() {
     app.edit(`Editar familia: ${names || 'MRIN ' + initial.mrin}`, (tx) => {
       const f = tx.family(familyId);
       setEvent(f.events, 'MARR', marr.date, marr.place);
       setEvent(f.events, 'DIV', div.date, div.place);
       f.notes = notes;
     });
+  }
+
+  function save() {
+    applyFields();
     close();
   }
 
@@ -44,7 +49,10 @@
 
   function addChild() {
     const parent = fam?.husbandId ?? fam?.wifeId;
-    if (parent) app.dialog = { type: 'add-person', relation: { kind: 'child', parentId: parent, familyId } };
+    if (!parent) return;
+    // El diálogo del hijo reemplaza a este; guardar antes para no perder lo escrito.
+    applyFields();
+    app.dialog = { type: 'add-person', relation: { kind: 'child', parentId: parent, familyId } };
   }
 </script>
 
