@@ -7,14 +7,10 @@
   let entries = $state.raw<TrashEntry[] | undefined>();
   let error = $state('');
 
-  async function load() {
-    try {
-      entries = await app.trash();
-    } catch (e) {
-      error = String(e);
-    }
-  }
-  void load();
+  app.trash().then(
+    (list) => (entries = list),
+    (e) => (error = String(e)),
+  );
 
   async function restore(e: TrashEntry) {
     await app.restoreFromTrash(e);
