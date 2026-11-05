@@ -41,7 +41,7 @@ async function send(table: string, rows: Record<string, unknown>[], upsertOn?: s
   process.stdout.write(rows.length ? '\n' : `${table}: 0\n`);
 }
 
-const data = importGedcom(readFileSync(file, 'utf8').replace(/^﻿/, ''));
+const data = importGedcom(readFileSync(file, 'utf8'));
 const rows = toRows(treeId, data);
 console.log(
   `Leído: ${rows.persons.length} personas, ${rows.families.length} familias, ` +

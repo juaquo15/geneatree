@@ -29,18 +29,8 @@ export interface ParsedDate {
   sort: number | null;
 }
 
-export type EventType =
-  | 'BIRT'
-  | 'CHR'
-  | 'DEAT'
-  | 'BURI'
-  | 'MARR'
-  | 'DIV'
-  | 'ADOP'
-  | (string & {});
-
 export interface LifeEvent {
-  type: EventType;
+  type: string;
   date?: ParsedDate;
   place?: string;
   cause?: string;

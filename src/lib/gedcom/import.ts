@@ -21,7 +21,7 @@ export const PERSON_EVENTS = new Set([
 export const FAMILY_EVENTS = new Set([
   'MARR', 'DIV', 'ANUL', 'ENGA', 'MARB', 'MARC', 'MARL', 'MARS', 'DIVF', 'CENS', 'EVEN',
 ]);
-export const REAL_SUFFIX = /^(jr\.?|sr\.?|h\.|hijo|i{1,3}|iv)$/i;
+const REAL_SUFFIX = /^(jr\.?|sr\.?|h\.|hijo|i{1,3}|iv)$/i;
 
 export function importGedcom(text: string): TreeData {
   const { records, badLines } = parseLines(text);

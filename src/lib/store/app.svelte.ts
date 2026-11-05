@@ -188,11 +188,6 @@ class AppState {
       });
   }
 
-  /** Espera a que los cambios estén escritos (tests, cerrar la app). */
-  flush(): Promise<void> {
-    return this.pendingSave;
-  }
-
   trash(): Promise<TrashEntry[]> {
     return loadTrash();
   }
@@ -227,12 +222,6 @@ class AppState {
 
   goHome() {
     this.makePrimary(this.homeId);
-  }
-
-  setHome(id: string | undefined) {
-    if (!id) return;
-    this.homeId = id;
-    writePref('homeId', id);
   }
 
   /** Ctrl+S en PAF: pasar a la siguiente vista con la persona seleccionada como principal. */

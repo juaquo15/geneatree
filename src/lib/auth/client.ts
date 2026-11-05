@@ -3,7 +3,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 
-export const SUPABASE_URL = 'https://adskigywzhhissutvgqj.supabase.co';
+const SUPABASE_URL = 'https://adskigywzhhissutvgqj.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_5JiBdhO9KnJBQDrEZznW7A_MeglCQXp';
 
 /** Las pruebas de la edición local construyen con VITE_AUTH=off. */

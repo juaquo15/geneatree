@@ -1,7 +1,7 @@
 import { exportGedcom } from '../gedcom/export';
 import type { TreeData } from '../model/types';
 
-export function gedcomFilename(now: Date): string {
+function gedcomFilename(now: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `geneatree-${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}.ged`;
 }

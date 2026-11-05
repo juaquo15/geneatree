@@ -173,11 +173,6 @@ function withRange(text: string, qualifier: DateQualifier, a: Point, b: Point): 
   return d;
 }
 
-/** Año aproximado, útil para "vivo/fallecido" y edades. */
-export function dateYear(d: ParsedDate | undefined): number | undefined {
-  return d?.ok ? d.year : undefined;
-}
-
 const MONTH_NAMES = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',

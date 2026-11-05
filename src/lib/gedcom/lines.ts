@@ -8,7 +8,7 @@ export interface GedNode extends RawNode {
   children: GedNode[];
 }
 
-export interface ParsedLines {
+interface ParsedLines {
   records: GedNode[];
   badLines: { line: number; text: string }[];
 }
