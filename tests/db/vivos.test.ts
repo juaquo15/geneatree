@@ -100,6 +100,11 @@ describe('regla de vivos', () => {
     });
   });
 
+  it('un lector no averigua por RPC quién vive según sus fechas', async () => {
+    const rows = await as(VIEWER, (q) => q(`select public.living_by_dates('${T1}', 'nacido-hace-100') as v`));
+    expect(rows).toEqual([{ v: false }]);
+  });
+
   it('una persona nueva de un editor, sin fechas, no queda viva aunque lo pida', async () => {
     await as(EDITOR, async (q) => {
       await q(`insert into public.persons (tree_id, id, rin, is_living) values ('${T1}', 'nueva', 900, true)`);
@@ -155,7 +160,7 @@ describe('refresh_living con un árbol grande', () => {
 
   beforeAll(async () => {
     await db.exec(`
-      alter table public.events disable trigger events_living_trg;
+      set session_replication_role = replica;
       insert into public.persons (tree_id, id, rin, is_living)
         select '${BIG}', 'p' || i, i, i % 2 = 0 from generate_series(1, ${N}) i;
       insert into public.events (tree_id, person_id, type, date_sort)
@@ -168,7 +173,7 @@ describe('refresh_living con un árbol grande', () => {
         select '${BIG}', 'f' || i, i, 'p' || (3 * i - 1), 'p' || (3 * i - 2) from generate_series(1, ${N / 3}) i;
       insert into public.family_children (tree_id, family_id, person_id)
         select '${BIG}', 'f' || i, 'p' || (3 * i) from generate_series(1, ${N / 3 - 1}) i;
-      alter table public.events enable trigger events_living_trg;
+      set session_replication_role = origin;
     `);
   }, 120_000);
 
