@@ -1,5 +1,6 @@
 // Modelo de dominio → filas de las tablas de Supabase (ver supabase/migrations).
-// No lleva changedAt ni MediaLink.extra.
+// Incluye las columnas de supabase/migrations/20261125000000_campos_gedcom.sql (orden de matrimonios,
+// CHAN y orden/tags de fotos), que hacen falta para exportar el GEDCOM sin pérdida.
 
 import type { LifeEvent, TreeData } from '../model/types';
 
@@ -44,19 +45,23 @@ export function toRows(treeId: string, data: TreeData): Rows {
       alt_names: p.altNames,
       notes: p.notes,
       extra: p.extra ?? null,
+      spouse_order: p.spouseFamilies.filter((id) => data.families.has(id)),
+      changed_at: p.changedAt ?? null,
     });
     p.events.forEach((e, i) => rows.events.push(eventRow(treeId, { person_id: p.id }, i, e)));
-    for (const m of p.media) {
+    p.media.forEach((m, position) => {
       rows.media.push({
         tree_id: treeId,
         person_id: p.id,
+        position,
         file: m.file,
         title: m.title ?? '',
         format: m.format ?? null,
         note: m.note ?? '',
         is_primary: m.primary ?? false,
+        extra: m.extra ?? null,
       });
-    }
+    });
   }
 
   for (const f of data.families.values()) {
@@ -68,6 +73,7 @@ export function toRows(treeId: string, data: TreeData): Rows {
       wife_id: f.wifeId ?? null,
       notes: f.notes,
       extra: f.extra ?? null,
+      changed_at: f.changedAt ?? null,
     });
     f.events.forEach((e, i) => rows.events.push(eventRow(treeId, { family_id: f.id }, i, e)));
     f.childIds.forEach((childId, position) => {

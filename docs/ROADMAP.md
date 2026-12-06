@@ -75,7 +75,9 @@ Dos proyectos gratuitos: **`geneatree-prod`** (datos reales) y **`geneatree-test
 (solo datos ficticios, para CI). Las claves `service_role` nunca salen del equipo
 local ni de los secretos de GitHub.
 
-- ✅ Esquema SQL versionado en `supabase/migrations/` (probado en PGlite y aplicado al proyecto de Supabase):
+- ✅ Esquema SQL versionado en `supabase/migrations/` (probado en PGlite; las migraciones del 5 de noviembre ya están aplicadas al proyecto de Supabase, `20261125000000_campos_gedcom` va después).
+  Incluye los campos que el GEDCOM necesita para exportar sin pérdida (orden de matrimonios,
+  `CHAN`, orden y tags de fotos):
   `trees`, `tree_members (tree_id, user_id, role: owner|editor|viewer)`,
   `persons`, `families`, `family_children`, `events`, `media`, `change_log`
 - ✅ RLS en **todas** las tablas; ninguna tabla accesible a `anon`
@@ -172,7 +174,7 @@ vista de descendencia · búsqueda fonética (Soundex) · reportes adicionales.
 | F-20 | Motor de edición: vínculos siempre bidireccionales, deshacer exacto, restaurar sin pisar ediciones posteriores | unidad | ✅ |
 | F-30–35 | Offline: editar sin red, reabrir, sincronizar, resolver conflicto | e2e | ⬜ |
 | F-40 | Ida y vuelta GEDCOM sin pérdida (`tests/export.test.ts`; con el archivo real solo en local, `GED_PATH`) | unidad | ✅ |
-| F-41 | Migración idempotente: correrla dos veces no duplica | integración | ⬜ |
+| F-41 | Migración idempotente: correrla dos veces no duplica | integración (PGlite) | ✅ |
 | P-01 | Archivo real (32k) con CPU ×6: abrir 1,6 s · navegar 31 ms · buscar en notas 0,5 s · guardar 0,4 s | e2e local (`GED_PATH`) | ✅ |
 
 ### Seguridad

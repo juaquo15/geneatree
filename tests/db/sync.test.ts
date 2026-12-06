@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { importGedcom } from '../../src/lib/gedcom/import';
 import { applyPlan, countPlan, planSync, TABLES, type Plan, type Sink } from '../../src/lib/sync/plan';
 import { toRows, type Rows } from '../../src/lib/sync/toRows';
-import { freshDb, type Q } from './setup';
+import { freshDb, param, type Q } from './setup';
 
 // Reimportar contra el esquema real, como el dueño (rol `authenticated`, con RLS y triggers).
 
@@ -16,14 +16,13 @@ const PEDRO = [...importGedcom(fixture).people.values()].find((p) => p.givenName
 
 let db: PGlite;
 
-const param = (v: unknown) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
 const where = (key: Record<string, unknown>, from: number) =>
   Object.keys(key).map((c, i) => `${c} = $${from + i}`).join(' and ');
 
 function sqlSink(q: Q): Sink {
   const values = (rows: Record<string, unknown>[], cols: string[]) =>
     rows.map((_, r) => `(${cols.map((_, c) => `$${r * cols.length + c + 1}`).join(',')})`).join(',');
-  const params = (rows: Record<string, unknown>[], cols: string[]) => rows.flatMap((r) => cols.map((c) => param(r[c])));
+  const params = (rows: Record<string, unknown>[], cols: string[]) => rows.flatMap((r) => cols.map((c) => param(r[c], c)));
   return {
     async insert(table, rows) {
       const cols = Object.keys(rows[0]!);
@@ -42,7 +41,7 @@ function sqlSink(q: Q): Sink {
       for (const key of keys) {
         await q(
           `update public.${table} set ${cols.map((c, i) => `${c} = $${i + 1}`)} where ${where(key, cols.length + 1)}`,
-          [...cols.map((c) => param(set[c])), ...Object.values(key)],
+          [...cols.map((c) => param(set[c], c)), ...Object.values(key)],
         );
       }
     },

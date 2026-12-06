@@ -1,0 +1,41 @@
+# Supabase: puesta en marcha y migración
+
+Pasos manuales que necesitan una cuenta de Supabase. Todo lo que se puede
+probar sin ella ya está cubierto por los tests (`tests/db/`, PGlite).
+
+## 1. Proyectos
+
+Crear dos proyectos gratuitos: `geneatree-test` (solo datos ficticios) y
+`geneatree-prod` (datos reales). En ambos:
+
+- **Authentication → Sign In / Providers → Email**: activar correo + contraseña y
+  **desactivar "Allow new users to sign up"** (registro solo por invitación).
+
+## 2. Esquema
+
+Aplicar en orden los archivos de `supabase/migrations/`, en el SQL Editor del
+panel o con la CLI de Supabase (`supabase link` + `supabase db push`).
+
+## 3. Ping (`.github/workflows/keepalive.yml`)
+
+La acción llama cada 3 días a `public.ping()` (migración `20261105000400_ping.sql`, devuelve
+`"ok"`) con la clave pública del proyecto, que no es secreta. Probarlo con
+*Actions → Mantener activo Supabase → Run workflow*. GitHub desactiva las acciones
+programadas tras 60 días sin commits en el repo: si pasa, reactivarla desde la misma pantalla.
+
+## 4. Migrar el GEDCOM
+
+`scripts/migrate.ts` entra con el correo y la contraseña del dueño (la clave `service_role`
+no se usa), así que todo pasa por RLS. Necesita en `.env.local`: `SUPABASE_URL`,
+`SUPABASE_PUBLISHABLE_KEY`, `TREE_ID`, `MIGRATE_EMAIL` y `MIGRATE_PASSWORD` (ver `.env.example`).
+El árbol (`trees` + fila de dueño en `tree_members`) debe existir ya.
+
+```sh
+npm run migrate -- ruta/al/archivo.ged --dry   # cuenta los cambios, no escribe
+npm run migrate -- ruta/al/archivo.ged
+```
+
+- Escribe solo diferencias: repetirlo sin cambios no escribe nada ni llena `change_log`.
+- Quien ya no está en el GEDCOM se retira con `deleted_at` y vuelve si reaparece.
+- No es una transacción: si se corta, volver a ejecutarlo termina el trabajo.
+- `media.storage_path` y `living_override` no se tocan.

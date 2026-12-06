@@ -52,3 +52,11 @@ export function asUser<T>(
     },
   );
 }
+
+// PostgREST acepta JSON para columnas text[]; el driver de PGlite pide el literal de Postgres.
+const TEXT_ARRAYS = new Set(['spouse_order']);
+export const param = (v: unknown, col: string) => {
+  if (v === null || typeof v !== 'object') return v;
+  if (TEXT_ARRAYS.has(col)) return `{${(v as string[]).map((x) => `"${x}"`).join(',')}}`;
+  return JSON.stringify(v);
+};

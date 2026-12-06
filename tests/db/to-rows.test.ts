@@ -3,7 +3,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { importGedcom } from '../../src/lib/gedcom/import';
 import { toRows, type Rows } from '../../src/lib/sync/toRows';
-import { freshDb } from './setup';
+import { freshDb, param } from './setup';
 
 // El GEDCOM ficticio, pasado por toRows, debe entrar entero en el esquema real.
 
@@ -19,7 +19,7 @@ async function insert(table: keyof Rows, list: Record<string, unknown>[]) {
     const cols = Object.keys(r);
     await db.query(
       `insert into public.${table} (${cols.join(',')}) values (${cols.map((_, i) => `$${i + 1}`).join(',')})`,
-      cols.map((c) => (r[c] !== null && typeof r[c] === 'object' ? JSON.stringify(r[c]) : r[c])),
+      cols.map((c) => param(r[c], c)),
     );
   }
 }
