@@ -75,7 +75,7 @@ Dos proyectos gratuitos: **`geneatree-prod`** (datos reales) y **`geneatree-test
 (solo datos ficticios, para CI). Las claves `service_role` nunca salen del equipo
 local ni de los secretos de GitHub.
 
-- ✅ Esquema SQL versionado en `supabase/migrations/` (probado en PGlite; las migraciones del 5 de noviembre ya están aplicadas al proyecto de Supabase, `20261125000000_campos_gedcom` va después).
+- ✅ Esquema SQL versionado en `supabase/migrations/` (probado en PGlite; las migraciones del 5 de noviembre ya están aplicadas al proyecto de Supabase, `20261125000000_campos_gedcom` falta aplicarla; el ping desde GitHub se verificó el 6 de dic de 2026).
   Incluye los campos que el GEDCOM necesita para exportar sin pérdida (orden de matrimonios,
   `CHAN`, orden y tags de fotos):
   `trees`, `tree_members (tree_id, user_id, role: owner|editor|viewer)`,
