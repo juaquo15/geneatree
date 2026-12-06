@@ -75,7 +75,7 @@ Dos proyectos gratuitos: **`geneatree-prod`** (datos reales) y **`geneatree-test
 (solo datos ficticios, para CI). Las claves `service_role` nunca salen del equipo
 local ni de los secretos de GitHub.
 
-- ✅ Esquema SQL versionado en `supabase/migrations/` (probado en PGlite; las migraciones del 5 de noviembre ya están aplicadas al proyecto de Supabase, `20261125000000_campos_gedcom` falta aplicarla; el ping desde GitHub se verificó el 6 de dic de 2026).
+- ✅ Esquema SQL versionado en `supabase/migrations/` (probado en PGlite; las migraciones del 5 de noviembre ya están aplicadas al proyecto de Supabase, `20261125000000_campos_gedcom` aplicada el 6 de dic de 2026; el ping desde GitHub también se verificó ese día).
   Incluye los campos que el GEDCOM necesita para exportar sin pérdida (orden de matrimonios,
   `CHAN`, orden y tags de fotos):
   `trees`, `tree_members (tree_id, user_id, role: owner|editor|viewer)`,
@@ -87,9 +87,9 @@ local ni de los secretos de GitHub.
 - ✅ Login con correo + contraseña, sesión larga ("recordarme"), sin pantalla de registro
 - ⬜ Desactivar el registro en el panel de Supabase (Authentication → Sign In / Providers →
   "Allow new users to sign up") y activar la protección de contraseñas filtradas
-- 🔶 Script local `scripts/migrate.ts`: GEDCOM → Supabase, idempotente por `_UID`.
-  Corrió una vez contra el proyecto real con la versión anterior; falta correr la nueva con
-  `--dry` sobre ese mismo GEDCOM y ver 0 cambios (F-41)
+- ✅ Script local `scripts/migrate.ts`: GEDCOM → Supabase, idempotente por `_UID`.
+  Corrido contra el proyecto real el 6 de dic de 2026 (32.497 personas, 12.431 familias): un
+  segundo `--dry` sobre el mismo GEDCOM dio 0 cambios (F-41)
 - ✅ `migrate.ts` reimporta escribiendo solo diferencias (`src/lib/sync/plan.ts`): repetirlo no
   escribe nada ni llena `change_log`, conserva `media.storage_path`, retira con `deleted_at` a
   quien ya no está en el GEDCOM y lo reactiva si vuelve; `--dry` muestra los cambios sin escribir.
