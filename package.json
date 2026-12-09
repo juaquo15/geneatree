@@ -30,6 +30,6 @@
     "wrangler": "^4.166.0"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.119.0"
+    "@supabase/supabase-js": "2.120.0"
   }
 }
