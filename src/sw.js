@@ -9,7 +9,11 @@ self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
 });
 
-// La versión nueva espera a que se cierre la ventana: así no se mezclan archivos de dos versiones.
+// La versión nueva espera a que se cierre la ventana o se pulse «Actualizar» (que recarga):
+// así no se mezclan archivos de dos versiones.
+self.addEventListener('message', (event) => {
+  if (event.data === 'activar') void self.skipWaiting();
+});
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches

@@ -136,7 +136,7 @@ mismos datos; el GEDCOM exportado abre en PAF 5 sin errores.
 - ⬜ Revisión de seguridad completa (catálogo S-*), incluida revisión manual de políticas RLS
 - 🔶 Rendimiento en "computador lento": Chrome con CPU ×6 más lenta.
   Metas: abrir < 3 s desde caché, cambiar de persona < 100 ms, buscar < 200 ms.
-  Medido el 24 de dic: abrir 3,7–4,4 s (`main` en el mismo equipo: 3,5–3,6 s), navegar 42–46 ms, buscar 0,24–0,45 s
+  Medido el 24 de dic: abrir 2,1–2,6 s (versión anterior, alternando en el mismo equipo: 2,3–2,9 s); con el equipo cargado llegó a 5 s
 - 🔶 Accesibilidad: contraste AA calculado para los colores del tema y letra de 20 px; falta la sesión completa solo con teclado (A-05)
 - ⬜ Prueba de aceptación completa contra PAF (A-*), con capturas lado a lado
 - ✅ Guía de una página (`docs/guia.pdf`, y en la app en *Ayuda*)
@@ -182,6 +182,7 @@ mismos datos; el GEDCOM exportado abre en PAF 5 sin errores.
 | F-40 | Ida y vuelta GEDCOM sin pérdida (`tests/export.test.ts`; con el archivo real solo en local, `GED_PATH`) | unidad | ✅ |
 | F-41 | Migración idempotente: correrla dos veces no duplica | integración (PGlite) | ✅ |
 | F-50–55 | Reportes, historial, fotos, repetidos, lugares, instalable | e2e | ✅ |
+| F-60–69 | Editores: Esc pregunta, cancelar el selector de fotos no cierra, no se pisa lo llegado de otro equipo ni se pierden eventos sin interpretar; una sola ventana guarda; aviso de versión nueva, copia local bloqueada, Salir con pendientes | e2e | ✅ |
 | P-01 | Archivo real (32k) con CPU ×6 (medidas en H5): abrir supera la meta de 3 s en el equipo actual | e2e local (`GED_PATH`) | 🔶 |
 
 ### Seguridad
@@ -202,6 +203,7 @@ mismos datos; el GEDCOM exportado abre en PAF 5 sin errores.
 | S-12 | `change_log` no editable por usuarios (solo inserción vía trigger) | integración (PGlite) | 🔶 |
 | S-13 | Archivo GEDCOM malicioso (enorme, niveles absurdos, refs circulares) no cuelga la app | unidad | ✅ |
 | S-14 | La clave `service_role` no aparece en el bundle publicado | CI (busca en `dist/`) | ✅ |
+| S-16 | Lo retirado (papelera) no llega a los lectores (`20261224120000_retirados_ocultos.sql`) | integración (PGlite; falta en Supabase) | 🔶 |
 | S-15 | Revisión manual de RLS + `/security-review` antes de entregar | manual | ⬜ |
 
 ### Aceptación contra PAF (sustituye la validación del usuario)

@@ -71,7 +71,8 @@
   );
 
   // raw: se guardan tal cual en la persona.
-  let media = $state.raw<MediaLink[]>(original?.media ?? []);
+  const initialMedia = original?.media ?? [];
+  let media = $state.raw<MediaLink[]>(initialMedia);
   let addingPhotos = $state(false);
 
   async function addPhotos(e: Event) {
@@ -92,6 +93,13 @@
     addingPhotos = false;
   }
   const setPrimary = (i: number) => (media = media.map((m, j) => (j === i ? { ...m, primary: true } : m.primary ? { ...m, primary: false } : m)));
+
+  const fields = () => ({ sex, title, givenNames, surname, surname2, suffix, nickname, notes });
+  const otherKey = () => JSON.stringify(others.map((o) => [o.type, o.date, o.place]));
+  const stdKey = (k: (typeof STANDARD)[number]) => JSON.stringify(std[k]);
+  const written = () => JSON.stringify([fields(), std, otherKey()]);
+  const first = { fields: fields(), std: Object.fromEntries(STANDARD.map((k) => [k, stdKey(k)])), others: otherKey(), all: written() };
+  const dirty = $derived(!app.readOnly && (addingPhotos || media !== initialMedia || written() !== first.all));
 
   let mode = $state<'form' | 'pick' | 'pick-family'>('form');
   let picked = $state<Person | undefined>();
@@ -114,25 +122,29 @@
 
   const close = () => (app.dialog = undefined);
 
+  /** Solo toca lo que se cambió aquí: lo demás pudo llegar de otro equipo con el editor abierto. */
   function applyForm(tx: EditTx, id: string) {
     const p = tx.person(id);
-    Object.assign(p, {
-      sex,
-      title: title.trim(),
-      givenNames: givenNames.trim(),
-      surname: surname.trim(),
-      surname2: surname2.trim(),
-      suffix: suffix.trim(),
-      nickname: nickname.trim(),
-      notes,
-    });
-    for (const k of STANDARD) setEvent(p.events, k, std[k].date, std[k].place);
+    const now = fields();
+    for (const k of Object.keys(now) as (keyof typeof now)[]) {
+      if (isNew || now[k] !== first.fields[k]) Object.assign(p, { [k]: k === 'notes' ? now[k] : now[k].trim() });
+    }
+    const changedStd = STANDARD.filter((k) => stdKey(k) !== first.std[k]);
+    for (const k of changedStd) setEvent(p.events, k, std[k].date, std[k].place);
+    if (otherKey() !== first.others) applyOthers(p);
+    else if (changedStd.length) p.events = [...p.events.filter((e) => isStd(e.type)), ...p.events.filter((e) => !isStd(e.type))];
+    if (media !== initialMedia) p.media = structuredClone(media);
+  }
+
+  function applyOthers(p: Person) {
     const kept = p.events.filter((e) => isStd(e.type));
     for (const o of others) {
       const date = o.date.trim();
       const place = o.place.trim();
       const base: LifeEvent = o.orig ? structuredClone($state.snapshot(o.orig)) : { type: o.type };
-      if (!date && !place && !base.note && !base.cause) continue;
+      // Uno importado sin fecha ni lugar puede tener otros datos (una dirección), o decir solo que ocurrió.
+      const untouched = o.orig && o.type === o.orig.type && o.date === (o.orig.date?.text ?? '') && o.place === (o.orig.place ?? '');
+      if (!untouched && !date && !place && !base.note && !base.cause && !base.extra?.length) continue;
       base.type = o.type;
       if (date) base.date = base.date?.text === o.date ? base.date : parseDate(o.date);
       else delete base.date;
@@ -141,7 +153,6 @@
       kept.push(base);
     }
     p.events = kept;
-    p.media = structuredClone(media);
   }
 
   function label(name: string) {
@@ -174,7 +185,7 @@
     try {
       if (original) {
         app.edit(`Editar: ${label(name)}`, (tx) => applyForm(tx, original.id));
-        if (media !== original.media) cloud.photosAdded();
+        if (media !== initialMedia) cloud.photosAdded();
       } else {
         const newId = app.edit(`Agregar: ${label(name)}`, (tx) => {
           const id = addPerson(tx, { sex });
@@ -233,7 +244,7 @@
   }
 </script>
 
-<Modal title={heading} onclose={close} wide>
+<Modal title={heading} onclose={close} {dirty} wide>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div onkeydown={onkey}>
     {#if isNew && relation.kind !== 'none'}
@@ -331,7 +342,7 @@
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   </div>
 
-  {#snippet footer()}
+  {#snippet footer(cancel)}
     {#if confirmDelete}
       <span class="confirm">¿Eliminar a {fullName(original)}? Podrá recuperarla desde la Papelera durante 30 días.</span>
       <button type="button" class="btn danger" onclick={remove}>Sí, eliminar</button>
@@ -340,7 +351,7 @@
       {#if original && !app.readOnly}
         <button type="button" class="btn danger left" onclick={() => (confirmDelete = true)}>Eliminar…</button>
       {/if}
-      <button type="button" class="btn" onclick={close}>{app.readOnly ? 'Cerrar' : 'Cancelar'}</button>
+      <button type="button" class="btn" onclick={cancel}>{app.readOnly ? 'Cerrar' : 'Cancelar'}</button>
       {#if mode === 'form' && !app.readOnly}
         <button type="button" class="btn primary" onclick={save} disabled={addingPhotos} title="Ctrl+Enter">Guardar</button>
       {/if}

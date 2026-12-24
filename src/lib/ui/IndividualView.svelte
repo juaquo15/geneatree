@@ -138,7 +138,7 @@
     aria-label="Personas"
     bind:this={list}
     bind:clientHeight={viewportH}
-    onscroll={() => (scrollTop = list!.scrollTop)}
+    onscroll={(e) => (scrollTop = e.currentTarget.scrollTop)}
   >
     <div class="row probe" bind:this={probe} aria-hidden="true"><span>0</span></div>
     <div style="height:{sorted.length * rowH}px; position:relative">

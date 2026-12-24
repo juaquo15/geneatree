@@ -22,42 +22,67 @@
   let div = $state({ date: ev('DIV')?.date?.text ?? '', place: ev('DIV')?.place ?? '' });
   let notes = $state(initial.notes);
 
+  const written = () => ({ marr: JSON.stringify(marr), div: JSON.stringify(div), notes });
+  const first = written();
+  const dirty = $derived.by(() => {
+    const now = written();
+    return !app.readOnly && (now.marr !== first.marr || now.div !== first.div || now.notes !== first.notes);
+  });
+
   const husband = $derived(getPerson(t, fam?.husbandId));
   const wife = $derived(getPerson(t, fam?.wifeId));
   const close = () => (app.dialog = undefined);
   const names = $derived([husband, wife].filter(Boolean).map((p) => fullName(p)).join(' y '));
 
-  /** Sin cambios en los campos, la edición no queda registrada. */
+  /** Solo lo que cambió aquí: lo demás pudo llegar de otro equipo. Sin cambios no queda registro. */
   function applyFields() {
+    const now = written();
     app.edit(`Editar familia: ${names || 'MRIN ' + initial.mrin}`, (tx) => {
       const f = tx.family(familyId);
-      setEvent(f.events, 'MARR', marr.date, marr.place);
-      setEvent(f.events, 'DIV', div.date, div.place);
-      f.notes = notes;
+      if (now.marr !== first.marr) setEvent(f.events, 'MARR', marr.date, marr.place);
+      if (now.div !== first.div) setEvent(f.events, 'DIV', div.date, div.place);
+      if (now.notes !== first.notes) f.notes = notes;
     });
   }
 
-  function save() {
-    applyFields();
-    close();
+  let problem = $state('');
+  function attempt(fn: () => void) {
+    problem = '';
+    try {
+      fn();
+    } catch (e) {
+      problem = String(e instanceof Error ? e.message : e);
+    }
   }
 
+  const save = () =>
+    attempt(() => {
+      applyFields();
+      close();
+    });
+
   function unlink(id: string, from: string, fn: typeof unlinkSpouse) {
-    app.edit(`Quitar a ${fullName(getPerson(t, id))} ${from}`, (tx) => fn(tx, familyId, id));
-    if (!app.tree!.families.has(familyId)) close();
+    attempt(() => {
+      // Primero lo escrito: una familia de una sola persona y sin datos se elimina al quitar a la otra.
+      if (dirty) applyFields();
+      app.edit(`Quitar a ${fullName(getPerson(t, id))} ${from}`, (tx) => fn(tx, familyId, id));
+      if (!app.tree!.families.has(familyId)) close();
+    });
   }
 
   function addChild() {
     const parent = fam?.husbandId ?? fam?.wifeId;
     if (!parent) return;
     // El diálogo del hijo reemplaza a este; guardar antes para no perder lo escrito.
-    applyFields();
-    app.dialog = { type: 'add-person', relation: { kind: 'child', parentId: parent, familyId } };
+    attempt(() => {
+      applyFields();
+      app.dialog = { type: 'add-person', relation: { kind: 'child', parentId: parent, familyId } };
+    });
   }
 </script>
 
 {#if fam}
-  <Modal title="Familia · MRIN {fam.mrin}" onclose={close} wide>
+  <Modal title="Familia · MRIN {fam.mrin}" onclose={close} {dirty} wide>
     <fieldset disabled={app.readOnly}>
     <p class="who">{names || 'Sin cónyuges registrados'}</p>
 
@@ -110,9 +135,10 @@
     <button type="button" class="linkbtn" onclick={addChild}>＋ Agregar hijo/a</button>
     <p class="hint">Quitar desvincula a la persona de esta familia; no la elimina del archivo.</p>
     </fieldset>
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-    {#snippet footer()}
-      <button type="button" class="btn" onclick={close}>{app.readOnly ? 'Cerrar' : 'Cancelar'}</button>
+    {#snippet footer(cancel)}
+      <button type="button" class="btn" onclick={cancel}>{app.readOnly ? 'Cerrar' : 'Cancelar'}</button>
       {#if !app.readOnly}<button type="button" class="btn primary" onclick={save}>Guardar</button>{/if}
     {/snippet}
   </Modal>
@@ -129,5 +155,6 @@
   .list li { display: flex; justify-content: space-between; align-items: center; gap: 0.6em; padding: 0.15em 0; flex-wrap: wrap; }
   .list small { color: var(--muted); }
   .actions { display: flex; gap: 0.3em; }
+  .problem { padding: 0.3em 0.6em; }
   .hint { font-size: 0.8em; color: var(--muted); }
 </style>

@@ -6,6 +6,7 @@
   import LoginScreen from './lib/ui/LoginScreen.svelte';
   import { clearAll } from './lib/store/persist';
   import { tab } from './lib/store/tab.svelte';
+  import { update } from './lib/store/update.svelte';
   import { cloud } from './lib/sync/cloud.svelte';
   import { warmSearch } from './lib/model/search';
   import CloudStatus from './lib/ui/CloudStatus.svelte';
@@ -30,7 +31,14 @@
 
   onMount(() => auth.init());
   $effect(() => {
-    if (auth.status === 'in') untrack(() => tab.acquire().then(() => (AUTH_REQUIRED ? cloud.start() : app.init())));
+    if (auth.status === 'in') {
+      untrack(() =>
+        tab
+          .acquire()
+          .then(() => (AUTH_REQUIRED ? cloud.start() : app.init()))
+          .catch((e) => (app.fatal = String(e instanceof Error ? e.message : e))),
+      );
+    }
   });
 
   $effect(() => {
@@ -92,12 +100,19 @@
     app.importFile(f);
   }
 
+  // Recorrer las 32 mil personas no debe retrasar la primera pantalla: el contador y la
+  // lista de lugares se calculan después de pintarla.
+  let painted = $state(false);
+  $effect(() => {
+    if (app.status === 'ready') requestAnimationFrame(() => setTimeout(() => (painted = true)));
+  });
+
   const places = $derived.by(() => {
     const set = new Set<string>();
     if (app.tree) for (const p of app.tree.people.values()) for (const ev of p.events) if (ev.place) set.add(ev.place);
     return [...set].sort((a, b) => a.localeCompare(b, 'es'));
   });
-  const reviewCount = $derived(app.tree ? unparsedDates(app.tree).length : 0);
+  const reviewCount = $derived(painted && app.tree ? unparsedDates(app.tree).length : 0);
 
   async function forget() {
     const warning = cloud.pending
@@ -106,6 +121,12 @@
     if (!confirm(warning)) return;
     await clearAll();
     location.reload();
+  }
+
+  function leave() {
+    const n = cloud.pending;
+    const warning = `${n === 1 ? 'Hay 1 cambio que todavía no llega' : `Hay ${n} cambios que todavía no llegan`} a la nube. Se enviarán cuando vuelva a entrar en este equipo. ¿Salir de todas formas?`;
+    if (!n || confirm(warning)) void auth.signOut();
   }
 
   const status = $derived.by(() => {
@@ -126,6 +147,9 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="app" style="font-size: calc(var(--base) * {app.fontScale})">
+  {#if update.available}
+    <p class="banner" role="status">Hay una versión nueva de GeneaTree. <button onclick={() => update.apply()}>Actualizar</button></p>
+  {/if}
   {#if auth.status !== 'in'}
     <LoginScreen />
   {:else}
@@ -161,7 +185,7 @@
     <a href="/guia/" target="_blank" rel="noopener">Ayuda</a>
     {#if AUTH_REQUIRED}
       <span class="who" title="Sesión iniciada">{auth.email}</span>
-      <button onclick={() => auth.signOut()}>Salir</button>
+      <button onclick={leave}>Salir</button>
     {/if}
   </header>
 
@@ -186,7 +210,7 @@
     {#if app.notice}
       <p class="banner" role="status">{app.notice} <button onclick={() => (app.notice = '')}>Entendido</button></p>
     {/if}
-    {#if app.error}<p class="banner error">{app.error}</p>{/if}
+    {#if app.error}<p class="banner error" role="alert">{app.error}</p>{/if}
     {#if cloud.problem}<p class="banner error" role="alert">{cloud.problem} Sus cambios siguen guardados en este equipo.</p>{/if}
     {#if app.copyDue && cloud.phase !== 'on'}
       <p class="banner" role="status">Hace más de una semana que no guarda una copia de su trabajo. <button onclick={() => app.saveCopy()}>Guardar copia ahora</button></p>
@@ -210,9 +234,11 @@
         <span>H: {status.children}</span>
       {/if}
     </footer>
-    <datalist id="places">
-      {#each places as pl}<option value={pl}></option>{/each}
-    </datalist>
+    {#if painted}
+      <datalist id="places">
+        {#each places as pl}<option value={pl}></option>{/each}
+      </datalist>
+    {/if}
     {#if app.dialog?.type === 'edit-person'}
       {#key app.dialog.personId}<PersonEditor personId={app.dialog.personId} />{/key}
     {:else if app.dialog?.type === 'add-person'}
@@ -236,7 +262,12 @@
     {/if}
   {:else}
     <main class="welcome">
-      {#if tab.busy}
+      {#if app.fatal}
+        <h1>No se pudo abrir GeneaTree</h1>
+        <p class="error" role="alert">No se pudo abrir la copia de este equipo: {app.fatal}</p>
+        <p>Cierre las otras ventanas del navegador y vuelva a intentar. Lo que ya está en la nube no se pierde.</p>
+        <button class="big" onclick={() => location.reload()}>Volver a intentar</button>
+      {:else if tab.busy}
         <h1>GeneaTree ya está abierto</h1>
         <p>El árbol está abierto en otra ventana. Úselo allí, o ciérrelo allí y continúe en esta.</p>
         <button class="big" onclick={() => tab.useHere()}>Usar en esta ventana</button>
@@ -259,7 +290,7 @@
         {#if cloud.phase === 'checking'}<p class="error" role="alert">{cloud.offline ? 'Sin conexión: todavía no se pudo buscar su árbol en la nube.' : cloud.problem} <button onclick={() => cloud.wake()}>Reintentar</button></p>{/if}
         <p class="privacy">Los datos se leen y guardan <strong>solo en este navegador</strong>. No se envían a ningún servidor.</p>
         <button class="big" onclick={() => fileInput?.click()}>Abrir archivo GEDCOM…</button>
-        {#if app.error}<p class="error">{app.error}</p>{/if}
+        {#if app.error}<p class="error" role="alert">{app.error}</p>{/if}
       {/if}
     </main>
   {/if}
@@ -318,6 +349,8 @@
   .privacy { background: var(--info-bg); padding: 0.6em 0.8em; }
   @media (max-width: 760px) {
     .tabs-hint, .statusbar > span:first-child { display: none; }
+    /* Para el dedo: 24 px es el mínimo de WCAG 2.2. */
+    .toolbar button, .toolbar a { min-height: 2.3em; display: inline-flex; align-items: center; }
   }
   /* Solo se imprime el reporte. */
   @media print {

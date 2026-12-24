@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { exportGedcom } from '../src/lib/gedcom/export';
 import { importGedcom } from '../src/lib/gedcom/import';
 import { findDuplicates, phonetic } from '../src/lib/model/duplicates';
-import { applyState, EditTx, invert, linkChild, linkSpouse, mergePeople } from '../src/lib/model/edit';
+import { applyState, EditTx, invert, linkSpouse, mergePeople } from '../src/lib/model/edit';
 import { ancestors, descendants } from '../src/lib/model/kin';
 import { renamePlaces, similarPlaces } from '../src/lib/model/places';
 import type { TreeData } from '../src/lib/model/types';
@@ -81,6 +81,19 @@ describe('personas repetidas', () => {
     tx.commit();
     expect(() => mergePeople(new EditTx(u, 'x'), 'i1', 'i2')).toThrow(/cónyuges/);
   });
+
+  it('no une a un abuelo con su nieto del mismo nombre', () => {
+    const t = ged(
+      '0 @I1@ INDI', '1 NAME Juan /Soto/', '1 SEX M', '1 FAMS @F1@',
+      '0 @I2@ INDI', '1 NAME Pedro /Soto/', '1 SEX M', '1 FAMC @F1@', '1 FAMS @F2@',
+      '0 @I3@ INDI', '1 NAME Juan /Soto/', '1 SEX M', '1 FAMC @F2@',
+      '0 @F1@ FAM', '1 HUSB @I1@', '1 CHIL @I2@',
+      '0 @F2@ FAM', '1 HUSB @I2@', '1 CHIL @I3@',
+    );
+    for (const [a, b] of [['i1', 'i3'], ['i3', 'i1']] as const) {
+      expect(() => mergePeople(new EditTx(t, 'x'), a, b)).toThrow(/antepasad/);
+    }
+  });
 });
 
 describe('reportes', () => {
@@ -95,11 +108,12 @@ describe('reportes', () => {
     expect(list.map((d) => d.person.id)).toContain(child.id);
   });
   it('un ciclo en los datos no cuelga los reportes', () => {
-    const t = ged('0 @I1@ INDI', '1 NAME A /X/', '1 SEX M', '0 @I2@ INDI', '1 NAME B /X/', '1 SEX M');
-    const tx = new EditTx(t, 'ciclo');
-    linkChild(tx, 'i2', 'i1');
-    linkChild(tx, 'i1', 'i2');
-    tx.commit();
+    const t = ged(
+      '0 @I1@ INDI', '1 NAME A /X/', '1 SEX M', '1 FAMS @F1@', '1 FAMC @F2@',
+      '0 @I2@ INDI', '1 NAME B /X/', '1 SEX M', '1 FAMS @F2@', '1 FAMC @F1@',
+      '0 @F1@ FAM', '1 HUSB @I1@', '1 CHIL @I2@',
+      '0 @F2@ FAM', '1 HUSB @I2@', '1 CHIL @I1@',
+    );
     expect(descendants(t, t.people.get('i1')!, 50).list.length).toBeLessThan(5);
     expect(ancestors(t, t.people.get('i1')!, 10)).toHaveLength(10);
   });

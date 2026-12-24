@@ -236,9 +236,32 @@ function linkChildTo(tx: EditTx, f: Family, childId: string) {
 }
 
 function setSpouse(tx: EditTx, f: Family, role: 'husbandId' | 'wifeId', personId: string) {
+  if (f[role === 'husbandId' ? 'wifeId' : 'husbandId'] === personId) throw new Error('No se puede: es la misma persona que el otro padre o cónyuge');
   f[role] = personId;
   const p = tx.person(personId);
   if (!p.spouseFamilies.includes(f.id)) p.spouseFamilies.push(f.id);
+}
+
+/** Si alguno de `targets` está entre `from` o sus antepasados, sin contar los padres que da `skipFamily`. */
+function climbsTo(tx: EditTx, from: (string | undefined)[], targets: Set<string>, skipFamily?: string): boolean {
+  const seen = new Set(from.filter((id): id is string => !!id));
+  // El Set crece mientras se recorre: así sube por todos los antepasados una sola vez.
+  for (const id of seen) {
+    if (targets.has(id)) return true;
+    for (const l of tx.peekPerson(id)?.parents ?? []) {
+      if (l.familyId === skipFamily) continue;
+      const up = tx.peekFamily(l.familyId);
+      for (const p of [up?.husbandId, up?.wifeId]) if (p) seen.add(p);
+    }
+  }
+  return false;
+}
+
+/** Impide que alguien quede como antepasado de sí mismo con el vínculo que se está creando. */
+function assertNoLoop(tx: EditTx, f: Family, parentIds: (string | undefined)[], childIds: string[]) {
+  if (climbsTo(tx, parentIds, new Set(childIds), f.id)) {
+    throw new Error('No se puede: esa persona quedaría como antepasada de sí misma');
+  }
 }
 
 /**
@@ -264,6 +287,8 @@ export function linkParent(
     const current = child.parents.map((l) => tx.peekFamily(l.familyId)).find((x) => x && !x[key]);
     f = current ? tx.family(current.id) : newFamily(tx);
   }
+  assertNoLoop(tx, f, [f.husbandId, f.wifeId, parentId], [childId]);
+  assertNoLoop(tx, f, [parentId], f.childIds);
   setSpouse(tx, f, key, parentId);
   linkChildTo(tx, f, childId);
   return f.id;
@@ -281,6 +306,7 @@ export function linkSpouse(tx: EditTx, personId: string, spouseId: string, famil
     const f = tx.family(familyId);
     const free = !f.husbandId ? 'husbandId' : !f.wifeId ? 'wifeId' : undefined;
     if (!free) throw new Error('Esa familia ya tiene ambos cónyuges');
+    assertNoLoop(tx, f, [spouseId], f.childIds);
     setSpouse(tx, f, free, spouseId);
     return f.id;
   }
@@ -300,6 +326,7 @@ export function linkSpouse(tx: EditTx, personId: string, spouseId: string, famil
 export function linkChild(tx: EditTx, childId: string, parentId: string, familyId?: string): string {
   const f = familyId ? tx.family(familyId) : newFamily(tx);
   if (!familyId) setSpouse(tx, f, roleFor(tx.peekPerson(parentId)!), parentId);
+  assertNoLoop(tx, f, [f.husbandId, f.wifeId], [childId]);
   linkChildTo(tx, f, childId);
   return f.id;
 }
@@ -364,6 +391,10 @@ export function restoreDeleted(tx: EditTx, deletion: Change): string | undefined
   restored.parents = [];
   restored.spouseFamilies = [];
   tx.restorePerson(restored);
+  // Los vínculos pudieron cambiar desde que se eliminó: el que cerraría un ciclo no se repone.
+  const putChild = (f: Family, childId: string) => {
+    if (!climbsTo(tx, [f.husbandId, f.wifeId], new Set([childId]), f.id)) linkChildTo(tx, f, childId);
+  };
   for (const [famId, snap] of deletion.before.families) {
     if (!snap) continue;
     const current = tx.peekFamily(famId);
@@ -371,19 +402,20 @@ export function restoreDeleted(tx: EditTx, deletion: Change): string | undefined
     const asSpouse = snap.husbandId === person.id ? 'husbandId' : snap.wifeId === person.id ? 'wifeId' : undefined;
     if (!asChild && !asSpouse) continue;
     if (!current) {
-      const f: Family = structuredClone(snap);
-      f.childIds = f.childIds.filter((c) => c === person.id || tx.peekPerson(c));
-      if (f.husbandId && f.husbandId !== person.id && !tx.peekPerson(f.husbandId)) delete f.husbandId;
-      if (f.wifeId && f.wifeId !== person.id && !tx.peekPerson(f.wifeId)) delete f.wifeId;
-      tx.restoreFamily(f);
-      for (const c of f.childIds) linkChildTo(tx, f, c);
+      const bare: Family = { ...structuredClone(snap), childIds: [] };
+      delete bare.husbandId;
+      delete bare.wifeId;
+      tx.restoreFamily(bare);
+      const f = tx.family(famId);
       for (const role of ['husbandId', 'wifeId'] as const) {
-        if (f[role]) setSpouse(tx, f, role, f[role]);
+        const id = snap[role];
+        if (id && tx.peekPerson(id) && f.husbandId !== id) setSpouse(tx, f, role, id);
       }
+      for (const c of snap.childIds) if (tx.peekPerson(c)) putChild(f, c);
     } else {
       const f = tx.family(famId);
-      if (asChild) linkChildTo(tx, f, person.id);
-      if (asSpouse && !f[asSpouse]) setSpouse(tx, f, asSpouse, person.id);
+      if (asChild) putChild(f, person.id);
+      if (asSpouse && !f[asSpouse] && !climbsTo(tx, [person.id], new Set(f.childIds), f.id)) setSpouse(tx, f, asSpouse, person.id);
     }
   }
   return person.id;
@@ -430,6 +462,9 @@ export function mergePeople(tx: EditTx, keepId: string, dropId: string): void {
     const parents = [f.husbandId, f.wifeId];
     if (parents.includes(keepId) && (parents.includes(dropId) || f.childIds.includes(dropId))) throw new Error('Son cónyuges o padre e hijo: no pueden ser la misma persona');
     if (f.childIds.includes(keepId) && parents.includes(dropId)) throw new Error('Son padre e hijo: no pueden ser la misma persona');
+  }
+  if (climbsTo(tx, [keepId], new Set([dropId])) || climbsTo(tx, [dropId], new Set([keepId]))) {
+    throw new Error('Una es antepasada de la otra: no pueden ser la misma persona');
   }
 
   if (keep.sex === 'U') keep.sex = drop.sex;
