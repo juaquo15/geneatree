@@ -60,6 +60,16 @@ describe('importGedcom (datos ficticios)', () => {
   });
 });
 
+it('dos personas con el mismo _UID no se funden en una', () => {
+  const uid = 'ABCDEF0123456789ABCDEF0123456789ABCD';
+  const d = importGedcom(
+    ['0 HEAD', '0 @I1@ INDI', '1 NAME Ana /Soto/', `1 _UID ${uid}`, '1 FAMS @F1@', '0 @I2@ INDI', '1 NAME Luis /Soto/', `1 _UID ${uid}`, '1 FAMC @F1@', '0 @F1@ FAM', '1 WIFE @I1@', '1 CHIL @I2@', '0 TRLR'].join('\n'),
+  );
+  expect([...d.people.values()].map((p) => [p.id, p.givenNames])).toEqual([[uid.toLowerCase(), 'Ana'], ['i2', 'Luis']]);
+  expect(d.families.get('f1')).toMatchObject({ wifeId: uid.toLowerCase(), childIds: ['i2'] });
+  expect(d.warnings.some((w) => JSON.stringify(w).includes('_UID'))).toBe(true);
+});
+
 // Prueba contra el archivo real. Nunca se sube al repo; se corre localmente con:
 //   GED_PATH=ruta/al/archivo.ged npm test
 const realPath = process.env.GED_PATH;

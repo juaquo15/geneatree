@@ -203,7 +203,7 @@ mismos datos; el GEDCOM exportado abre en PAF 5 sin errores.
 | S-12 | `change_log` no editable por usuarios (solo inserción vía trigger) | integración (PGlite) | 🔶 |
 | S-13 | Archivo GEDCOM malicioso (enorme, niveles absurdos, refs circulares) no cuelga la app | unidad | ✅ |
 | S-14 | La clave `service_role` no aparece en el bundle publicado | CI (busca en `dist/`) | ✅ |
-| S-16 | Lo retirado (papelera) no llega a los lectores (`20261224120000_retirados_ocultos.sql`) | integración (PGlite; falta en Supabase) | 🔶 |
+| S-16 | Lo retirado (papelera) no llega a los lectores (`20261224120000_retirados_ocultos.sql`) | integración (PGlite); aplicada en Supabase el 24 de dic | ✅ |
 | S-15 | Revisión manual de RLS + `/security-review` antes de entregar | manual | ⬜ |
 
 ### Aceptación contra PAF (sustituye la validación del usuario)

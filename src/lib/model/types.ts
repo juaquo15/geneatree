@@ -115,7 +115,7 @@ export interface RawNode {
 }
 
 export interface ImportWarning {
-  kind: 'bad-line' | 'unparsed-date' | 'missing-ref' | 'unknown-record';
+  kind: 'bad-line' | 'unparsed-date' | 'missing-ref' | 'duplicate-uid' | 'unknown-record';
   message: string;
   line?: number;
   personId?: string;

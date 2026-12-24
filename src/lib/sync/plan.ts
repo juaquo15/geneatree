@@ -72,7 +72,10 @@ const pick = (row: Row, cols: readonly string[]): Row => Object.fromEntries(cols
 function keyed(rows: Row[], spec: Spec): Map<string, Row> {
   const seen = new Map<string, number>();
   const out = new Map<string, Row>();
-  const ordered = spec.id ? [...rows].sort((a, b) => String(a[spec.id!]).localeCompare(String(b[spec.id!]))) : rows;
+  // Por posición, como los trae el GEDCOM; el uuid solo desempata.
+  const ordered = spec.id
+    ? [...rows].sort((a, b) => Number(a.position) - Number(b.position) || String(a[spec.id!]).localeCompare(String(b[spec.id!])))
+    : rows;
   for (const row of ordered) {
     const base = canonical(spec.key.map((c) => row[c]));
     const n = seen.get(base) ?? 0;
