@@ -5,6 +5,8 @@ const NAME = 'geneatree';
 class TabState {
   /** true si otra ventana tiene el árbol abierto. */
   busy = $state(false);
+  /** Otra ventana tomó el árbol y esta no se recargó (había algo escrito): ya no puede guardar. */
+  lost = $state(false);
   private ready: (() => void) | undefined;
 
   /** Resuelve cuando esta ventana puede usar el árbol. */
@@ -32,7 +34,10 @@ class TabState {
         return new Promise<never>(() => {}); // hasta cerrar la ventana
       })
       // Otra ventana lo tomó con "Usar en esta ventana": al recargar, esta queda en espera.
-      .catch(() => location.reload());
+      .catch(() => {
+        this.lost = true;
+        location.reload();
+      });
   }
 }
 

@@ -208,3 +208,28 @@ describe('S-12 change_log', () => {
     expect(after.rows[0]!.n).toBe(before.rows[0]!.n);
   });
 });
+
+describe('S-16 lo retirado (papelera) no llega a los lectores', () => {
+  it('ni eventos, ni fotos, ni vínculos de personas y familias retiradas', async () => {
+    const seen = (uid: string) =>
+      db.transaction(async (tx) => {
+        await tx.exec(`
+          insert into public.media (tree_id, person_id, file) values ('${T1}', 'muerto', 'x.jpg');
+          update public.persons set deleted_at = now() where tree_id = '${T1}' and id = 'muerto';
+          update public.families set deleted_at = now() where tree_id = '${T1}' and id = 'f2';
+          set local role authenticated;
+          select set_config('request.jwt.claim.sub', '${uid}', true);`);
+        const n = async (sql: string) => (await tx.query<{ n: number }>(`select count(*)::int as n from ${sql}`)).rows[0]!.n;
+        const out = [
+          await n(`public.events_visible where person_id = 'muerto'`),
+          await n(`public.media_visible where person_id = 'muerto'`),
+          await n(`public.events_visible where family_id = 'f2'`),
+          await n(`public.family_children_visible where family_id = 'f2' or person_id = 'muerto'`),
+        ];
+        await tx.rollback();
+        return out;
+      });
+    expect(await seen(VIEWER)).toEqual([0, 0, 0, 0]);
+    expect(await seen(EDITOR)).toEqual([2, 1, 1, 1]);
+  });
+});

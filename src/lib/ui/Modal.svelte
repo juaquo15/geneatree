@@ -6,11 +6,30 @@
     title: string;
     onclose: () => void;
     wide?: boolean;
+    /** Hay algo escrito sin guardar: se pregunta antes de cerrar. */
+    dirty?: boolean;
     children: Snippet;
-    footer?: Snippet;
+    /** Recibe la función para cerrar, que respeta `dirty`. */
+    footer?: Snippet<[() => void]>;
   }
-  let { title, onclose, wide = false, children, footer }: Props = $props();
+  let { title, onclose, wide = false, dirty = false, children, footer }: Props = $props();
   let dialog: HTMLDialogElement;
+  let asking = $state(false);
+
+  function requestClose() {
+    if (dirty) asking = true;
+    else onclose();
+  }
+
+  // Chrome no deja frenar `cancel` dos veces seguidas y cierra el diálogo: Esc se atiende en la tecla.
+  function onkeydown(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || e.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    requestClose();
+  }
+
+  const focus = (el: HTMLElement) => el.focus();
 
   onMount(() => {
     dialog.showModal();
@@ -23,21 +42,37 @@
   });
 </script>
 
+<svelte:window onbeforeunload={(e) => dirty && e.preventDefault()} />
+
 <dialog
   bind:this={dialog}
   class:wide
   aria-label={title}
+  {onkeydown}
   oncancel={(e) => {
+    // Un selector de archivos cancelado también emite `cancel`, y llega hasta aquí.
+    if (e.target !== dialog) return;
     e.preventDefault();
-    onclose();
+    requestClose();
+  }}
+  onclose={(e) => {
+    if (e.target !== dialog || !dialog.isConnected) return;
+    dialog.showModal();
+    requestClose();
   }}
 >
   <header>
     <h2>{title}</h2>
-    <button type="button" class="close" onclick={onclose} aria-label="Cerrar (Esc)">✕</button>
+    <button type="button" class="close" onclick={requestClose} aria-label="Cerrar (Esc)">✕</button>
   </header>
   <div class="body">{@render children()}</div>
-  {#if footer}<footer>{@render footer()}</footer>{/if}
+  {#if asking && dirty}
+    <footer role="alert">
+      <span class="ask">Hay cambios sin guardar.</span>
+      <button type="button" class="btn danger" onclick={onclose}>Descartar cambios</button>
+      <button type="button" class="btn primary" use:focus onclick={() => (asking = false)}>Seguir editando</button>
+    </footer>
+  {:else if footer}<footer>{@render footer(requestClose)}</footer>{/if}
 </dialog>
 
 <style>
@@ -63,6 +98,7 @@
   }
   header h2 { margin: 0; font-size: 1.1em; flex: 1; }
   footer { flex-wrap: wrap; justify-content: flex-end; border-top: 1px solid var(--line-soft); }
+  .ask { margin-right: auto; }
   .body { overflow: auto; padding: 0.6em 1em 1em; }
   .close { font: inherit; padding: 0.1em 0.6em; border: 1px solid var(--line-soft); background: var(--btn); color: var(--ink); cursor: pointer; }
   :global(dialog .btn) {

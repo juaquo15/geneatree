@@ -4,6 +4,7 @@
 import { auth } from '../auth/auth.svelte';
 import { supabase } from '../auth/client';
 import { app } from '../store/app.svelte';
+import { tab } from '../store/tab.svelte';
 import { uploadBackup } from '../store/backup';
 import { clearAll, getMeta, loadOutbox, saveSynced, saveTree, setMeta } from '../store/persist';
 import { uploadPhotos } from '../store/photos';
@@ -126,7 +127,7 @@ class CloudState {
   }
 
   private async run() {
-    if (this.phase === 'choose' || this.phase === 'blocked') return;
+    if (this.phase === 'choose' || this.phase === 'blocked' || tab.lost) return;
     if (this.syncing) {
       this.again = true;
       return;

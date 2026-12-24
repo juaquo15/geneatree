@@ -118,6 +118,7 @@ test('otra cuenta en el mismo equipo no ve el árbol si hay cambios sin enviar',
   cloud.online = false;
   await editNotes(page, 'pendiente');
   await expect(status(page)).toContainText('1 cambio pendiente');
+  page.once('dialog', (d) => void d.accept());
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Salir' }).click()]);
   await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();
   await page.evaluate(() => new Promise<void>((resolve) => {
@@ -150,4 +151,56 @@ test('una segunda ventana espera su turno y puede tomar el control', async ({ co
   await second.getByRole('button', { name: 'Usar en esta ventana' }).click();
   await expect(primary(second)).toBeVisible();
   await expect(first.getByRole('heading', { name: 'GeneaTree ya está abierto' })).toBeVisible();
+});
+
+test('F-64 guardar en el editor no pisa lo que llegó de otro equipo mientras estaba abierto', async ({ context }) => {
+  const cloud = new FakeCloud();
+  const page = await open(context, cloud);
+  let release = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  await page.route('**/rest/v1/change_log*', async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  cloud.change('persons', (p) => p.rin === 1, { surname: 'Remoto' });
+  const asked = page.waitForRequest('**/rest/v1/change_log*');
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await asked;
+  await primary(page).dblclick();
+  await page.getByLabel('Notas', { exact: true }).fill('escrita aquí');
+  release();
+  await expect(primary(page)).toContainText('Remoto');
+  await page.getByRole('dialog').getByRole('button', { name: 'Guardar' }).click();
+  await expect.poll(() => notesOf(cloud)).toBe('escrita aquí');
+  expect(cloud.rows.persons.find((p) => p.rin === 1)!.surname).toBe('Remoto');
+});
+
+test('F-65 si el navegador no deja abrir la copia local se explica, no queda en "Abriendo…"', async ({ context }) => {
+  const cloud = new FakeCloud();
+  await cloud.attach(context);
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new Error('bloqueado');
+    };
+  });
+  await page.goto('/');
+  await login(page);
+  await expect(page.getByRole('alert')).toContainText('No se pudo abrir');
+  await expect(page.getByRole('button', { name: 'Volver a intentar' })).toBeVisible();
+});
+
+test('F-66 Salir con cambios sin enviar pregunta antes', async ({ context }) => {
+  const cloud = new FakeCloud();
+  const page = await open(context, cloud);
+  cloud.online = false;
+  await editNotes(page, 'sin enviar');
+  let asked = '';
+  page.on('dialog', (d) => {
+    asked = d.message();
+    void d.dismiss();
+  });
+  await page.getByRole('button', { name: 'Salir' }).click();
+  await expect.poll(() => asked).toContain('1 cambio');
+  await expect(primary(page)).toBeVisible();
 });

@@ -13,8 +13,12 @@
   );
 
   async function restore(e: TrashEntry) {
-    await app.restoreFromTrash(e);
-    app.dialog = undefined;
+    try {
+      await app.restoreFromTrash(e);
+      app.dialog = undefined;
+    } catch (err) {
+      error = `No se pudo restaurar: ${err instanceof Error ? err.message : err}`;
+    }
   }
 
   const fmt = (iso: string) =>
@@ -23,7 +27,7 @@
 
 <Modal title="Papelera" onclose={() => (app.dialog = undefined)}>
   <p class="intro">Las personas eliminadas se pueden recuperar durante 30 días, con sus vínculos familiares.</p>
-  {#if error}<p class="problem">{error}</p>{/if}
+  {#if error}<p class="problem" role="alert">{error}</p>{/if}
   {#if !entries}
     <p>Cargando…</p>
   {:else}

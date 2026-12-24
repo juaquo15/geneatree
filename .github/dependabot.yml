@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Da tiempo a que se detecte y retire una versión maliciosa. No retrasa las de seguridad.
+    cooldown:
+      default-days: 7
     groups:
       dev:
         dependency-type: development
@@ -18,3 +21,5 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7

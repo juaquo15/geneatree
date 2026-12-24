@@ -247,3 +247,71 @@ describe('operaciones', () => {
     expect(() => linkParent(tx, rin(3).id, other, 'father', fam)).toThrow();
   });
 });
+
+describe('nadie puede ser antepasado de sí mismo', () => {
+  /** abuelo → padre → hijo, con personas nuevas. */
+  function line() {
+    const tx = new EditTx(t, 'línea');
+    const [abuelo, padre, hijo] = [0, 1, 2].map(() => addPerson(tx, { sex: 'M' })) as [string, string, string];
+    linkParent(tx, padre, abuelo, 'father');
+    const famId = linkParent(tx, hijo, padre, 'father');
+    tx.commit();
+    return { abuelo, padre, hijo, famId };
+  }
+  const loop = /antepasada de sí misma/;
+
+  it('rechaza a un descendiente como padre, como hijo del nieto y como cónyuge de su propia madre', () => {
+    const { abuelo, padre, hijo, famId } = line();
+    expect(() => linkParent(new EditTx(t, 'x'), abuelo, hijo, 'father')).toThrow(loop);
+    expect(() => linkParent(new EditTx(t, 'x'), padre, padre, 'mother')).toThrow(loop);
+    expect(() => linkChild(new EditTx(t, 'x'), abuelo, hijo)).toThrow(loop);
+    expect(() => linkSpouse(new EditTx(t, 'x'), padre, hijo, famId)).toThrow(loop);
+  });
+
+  it('permite primos o parientes casados', () => {
+    const { abuelo, hijo } = line();
+    const tx = new EditTx(t, 'pariente');
+    const otro = addPerson(tx, { sex: 'F' });
+    linkParent(tx, otro, abuelo, 'father');
+    expect(() => linkParent(tx, hijo, otro, 'mother')).not.toThrow();
+  });
+
+  it('la misma persona no puede ser padre y madre', () => {
+    const { padre, abuelo } = line();
+    expect(() => linkParent(new EditTx(t, 'x'), padre, abuelo, 'mother')).toThrow(/misma persona/);
+  });
+
+  it('restaurar de la papelera no repone el vínculo que cerraría un ciclo', () => {
+    const { abuelo, padre, hijo } = line();
+    const del = new EditTx(t, 'Eliminar');
+    deletePerson(del, padre);
+    const deletion = del.commit();
+    const flip = new EditTx(t, 'al revés');
+    linkParent(flip, abuelo, hijo, 'father');
+    flip.commit();
+    const back = new EditTx(t, 'Restaurar');
+    restoreDeleted(back, deletion);
+    back.commit();
+    assertConsistent(t);
+    const up = new Set<string>();
+    const climb = (id: string) => {
+      for (const l of t.people.get(id)!.parents) {
+        const f = t.families.get(l.familyId)!;
+        for (const x of [f.husbandId, f.wifeId]) if (x && !up.has(x)) (up.add(x), climb(x));
+      }
+    };
+    climb(padre);
+    expect(up.has(padre)).toBe(false);
+  });
+
+  it('restaura aunque el archivo traiga a la misma persona como los dos cónyuges', () => {
+    t = importGedcom('0 HEAD\n0 @I1@ INDI\n1 NAME A /X/\n1 FAMS @F1@\n0 @I2@ INDI\n1 NAME B /X/\n1 FAMC @F1@\n0 @F1@ FAM\n1 HUSB @I1@\n1 WIFE @I1@\n1 CHIL @I2@\n0 TRLR');
+    const del = new EditTx(t, 'Eliminar');
+    deletePerson(del, 'i1');
+    const deletion = del.commit();
+    const back = new EditTx(t, 'Restaurar');
+    expect(restoreDeleted(back, deletion)).toBe('i1');
+    back.commit();
+    assertConsistent(t);
+  });
+});

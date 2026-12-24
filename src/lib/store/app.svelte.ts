@@ -6,6 +6,7 @@ import type { TreeData } from '../model/types';
 import { getPerson } from '../model/tree';
 import { applyState, EditTx, invert, restoreDeleted, type Change } from '../model/edit';
 import { safe } from './safe';
+import { tab } from './tab.svelte';
 import { getMeta, loadTrash, loadTree, removeTrash, saveChange, saveTree, setMeta, type TrashEntry } from './persist';
 import type { OutboxEntry } from '../sync/engine';
 import { downloadGedcom } from './download';
@@ -52,6 +53,8 @@ class AppState {
   /** Hay ediciones que no están en ninguna copia descargada hace más de COPY_DAYS. */
   copyDue = $state(false);
   error = $state('');
+  /** No se pudo ni empezar (p. ej. el navegador bloquea sus datos): solo queda reintentar. */
+  fatal = $state('');
   notice = $state('');
 
   view = $state<View>('family');
@@ -98,19 +101,21 @@ class AppState {
     const worker = new Worker(new URL('../gedcom/import.worker.ts', import.meta.url), {
       type: 'module',
     });
-    worker.onmessage = (e) => {
+    const fail = (reason: string) => {
       worker.terminate();
-      if (!e.data.ok) {
-        this.error = `No se pudo leer el archivo: ${e.data.error}`;
-        this.status = 'empty';
-        return;
-      }
+      this.error = `No se pudo leer el archivo: ${reason}`;
+      this.status = this.tree ? 'ready' : 'empty';
+    };
+    worker.onerror = (e) => fail(e.message || 'el lector se detuvo');
+    worker.onmessage = (e) => {
+      if (!e.data.ok) return fail(e.data.error);
+      worker.terminate();
       const tree = e.data.tree as TreeData;
       const unparsed = tree.warnings.filter((w) => w.kind === 'unparsed-date').length;
       this.notice =
         `Se importaron ${tree.people.size.toLocaleString('es-CL')} personas y ` +
         `${tree.families.size.toLocaleString('es-CL')} familias. ` +
-        (unparsed ? `${unparsed} fechas quedaron como texto para revisar.` : '');
+        (unparsed ? `${unparsed === 1 ? '1 fecha quedó' : `${unparsed} fechas quedaron`} como texto para revisar.` : '');
       this.homeId = undefined;
       this.undoStack = [];
       this.setTree(tree);
@@ -140,6 +145,7 @@ class AppState {
 
   /** Las escrituras en IndexedDB van en fila: una vieja no debe pisar a una nueva. */
   persist(write: () => Promise<void>): Promise<void> {
+    if (tab.lost) return Promise.resolve();
     this.saving = true;
     const mine = (this.pendingSave = this.pendingSave
       .then(write)
@@ -181,6 +187,7 @@ class AppState {
   edit<T>(label: string, fn: (tx: EditTx) => T, opts: { trashPersonId?: string } = {}): T {
     const tree = this.tree;
     if (!tree) throw new Error('No hay árbol cargado');
+    if (tab.lost) throw new Error('GeneaTree se está usando en otra ventana: copie lo que escribió y recargue esta para continuar');
     if (this.readOnly) throw new Error('Su cuenta es de solo lectura');
     const tx = new EditTx(tree, label);
     const result = fn(tx); // si lanza error, no se aplica nada
@@ -194,7 +201,7 @@ class AppState {
   undo() {
     const tree = this.tree;
     const last = this.undoStack.at(-1);
-    if (!tree || !last || this.readOnly) return;
+    if (!tree || !last || this.readOnly || tab.lost) return;
     const inverse = invert(last, `Deshacer: ${last.label}`);
     applyState(tree, inverse.after);
     this.undoStack = this.undoStack.slice(0, -1);
