@@ -58,6 +58,7 @@
 
 {#if fam}
   <Modal title="Familia · MRIN {fam.mrin}" onclose={close} wide>
+    <fieldset disabled={app.readOnly}>
     <p class="who">{names || 'Sin cónyuges registrados'}</p>
 
     <div class="grid">
@@ -108,15 +109,17 @@
     </ol>
     <button type="button" class="linkbtn" onclick={addChild}>＋ Agregar hijo/a</button>
     <p class="hint">Quitar desvincula a la persona de esta familia; no la elimina del archivo.</p>
+    </fieldset>
 
     {#snippet footer()}
-      <button type="button" class="btn" onclick={close}>Cancelar</button>
-      <button type="button" class="btn primary" onclick={save}>Guardar</button>
+      <button type="button" class="btn" onclick={close}>{app.readOnly ? 'Cerrar' : 'Cancelar'}</button>
+      {#if !app.readOnly}<button type="button" class="btn primary" onclick={save}>Guardar</button>{/if}
     {/snippet}
   </Modal>
 {/if}
 
 <style>
+  fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
   .who { margin: 0 0 0.6em; font-weight: 600; }
   .grid { display: grid; grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1.3fr); gap: 0.3em 0.6em; align-items: start; }
   .grid > label { padding-top: 0.2em; }

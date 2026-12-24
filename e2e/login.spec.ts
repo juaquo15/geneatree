@@ -1,46 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
+import { FakeCloud, login } from './fake-cloud';
 
-// Supabase simulado.
 test.use({ baseURL: 'http://localhost:4174' });
 
-const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
-
-function session(email: string) {
-  const exp = Math.floor(Date.now() / 1000) + 3600;
-  const user = { id: '00000000-0000-0000-0000-000000000001', aud: 'authenticated', role: 'authenticated', email };
-  return {
-    access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, email, exp, role: 'authenticated' })}.sig`,
-    token_type: 'bearer',
-    expires_in: 3600,
-    expires_at: exp,
-    refresh_token: 'refresh',
-    user,
-  };
-}
-
-/** Acepta solo ana@example.com / correcta. */
+/** Una cuenta sin árbol en la nube. */
 async function fakeSupabase(page: Page) {
-  await page.route('**/auth/v1/token?grant_type=password', async (route) => {
-    const body = route.request().postDataJSON() as { email: string; password: string };
-    if (body.email === 'ana@example.com' && body.password === 'correcta') {
-      await route.fulfill({ json: session(body.email) });
-    } else {
-      await route.fulfill({
-        status: 400,
-        json: { code: 'invalid_credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' },
-      });
-    }
-  });
-  await page.route('**/auth/v1/logout*', (route) => route.fulfill({ status: 204 }));
-}
-
-async function login(page: Page, password: string, remember = true) {
-  await page.getByLabel('Correo').fill('ana@example.com');
-  await page.getByLabel('Contraseña').fill(password);
-  const box = page.getByLabel('Recordarme en este equipo');
-  if (remember) await box.check();
-  else await box.uncheck();
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  const cloud = new FakeCloud();
+  cloud.member = false;
+  await cloud.attach(page);
 }
 
 test('sin sesión solo se ve el formulario de entrada', async ({ page }) => {

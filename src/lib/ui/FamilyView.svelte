@@ -60,7 +60,7 @@
     const inLeft = leftCol.indexOf(sel);
     const inRight = rightCol.indexOf(sel);
     const move = (id: string | undefined) => id && (app.selectedId = id);
-    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && fam && fam.childIds.includes(sel)) {
+    if (!app.readOnly && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && fam && fam.childIds.includes(sel)) {
       const famId = fam.id;
       app.edit('Mover hijo', (tx) => moveChild(tx, famId, sel, e.key === 'ArrowUp' ? -1 : 1));
       return true;
@@ -116,7 +116,7 @@
 {#if p}
   <section class="family" aria-label="Vista de familia">
     <div class="primary">
-      <PersonBox person={p} />
+      <PersonBox person={p} portrait />
     </div>
 
     {#if fam}
@@ -130,7 +130,7 @@
     <div class="spouse-label">
       <h2>Cónyuge {#if fams.length > 1}<small>({famIdx + 1} de {fams.length})</small>{/if}</h2>
       <span class="spouse-tools">
-        {#if spouse}
+        {#if spouse && !app.readOnly}
           <button class="mini" onclick={add.otherSpouse} title="Agregar otro cónyuge">＋ Otro</button>
         {/if}
         <button class="mini" onclick={nextSpouse} disabled={fams.length < 2} title="Mostrar otro cónyuge" aria-label="Mostrar otro cónyuge">⇕</button>
@@ -177,11 +177,13 @@
             </button>
           </li>
         {/each}
-        <li>
-          <button type="button" class="row add" onclick={add.child}>
-            <span class="num"></span><span>＋ Agregar hijo/a</span>
-          </button>
-        </li>
+        {#if !app.readOnly}
+          <li>
+            <button type="button" class="row add" onclick={add.child}>
+              <span class="num"></span><span>＋ Agregar hijo/a</span>
+            </button>
+          </li>
+        {/if}
       </ol>
     </div>
   </section>

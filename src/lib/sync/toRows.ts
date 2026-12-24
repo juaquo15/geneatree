@@ -27,10 +27,17 @@ const eventRow = (treeId: string, owner: { person_id?: string; family_id?: strin
   extra: e.extra ?? null,
 });
 
-export function toRows(treeId: string, data: TreeData): Rows {
+/** Con `only`, las filas de esas personas y familias (y lo que cuelga de ellas) en vez de todo el árbol. */
+export function toRows(
+  treeId: string,
+  data: TreeData,
+  only?: { people: Iterable<string>; families: Iterable<string> },
+): Rows {
   const rows: Rows = { persons: [], families: [], family_children: [], events: [], media: [] };
+  const pick = <T>(all: Map<string, T>, ids: Iterable<string> | undefined): Iterable<T> =>
+    ids ? [...ids].map((id) => all.get(id)).filter((r): r is T & {} => r !== undefined) : all.values();
 
-  for (const p of data.people.values()) {
+  for (const p of pick(data.people, only?.people)) {
     rows.persons.push({
       tree_id: treeId,
       id: p.id,
@@ -64,7 +71,7 @@ export function toRows(treeId: string, data: TreeData): Rows {
     });
   }
 
-  for (const f of data.families.values()) {
+  for (const f of pick(data.families, only?.families)) {
     rows.families.push({
       tree_id: treeId,
       id: f.id,

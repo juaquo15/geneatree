@@ -1,14 +1,17 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { app, type Relation } from '../store/app.svelte';
-  import type { LifeEvent, Person, Sex } from '../model/types';
+  import type { LifeEvent, MediaLink, Person, Sex } from '../model/types';
   import { EVENT_LABELS, fullName } from '../model/format';
   import { parseDate } from '../gedcom/dates';
-  import { addPerson, deletePerson, linkChild, linkParent, linkSpouse, setEvent, type EditTx } from '../model/edit';
+  import { addPerson, deletePerson, linkChild, linkParent, linkSpouse, newId, setEvent, type EditTx } from '../model/edit';
   import { getPerson, spouseFamilies, spouseIn } from '../model/tree';
   import Modal from './Modal.svelte';
   import DateField from './DateField.svelte';
   import PersonPicker from './PersonPicker.svelte';
+  import Photo from './Photo.svelte';
+  import { storePhoto } from '../store/photos';
+  import { cloud } from '../sync/cloud.svelte';
 
   interface Props {
     personId?: string;
@@ -67,6 +70,29 @@
       .map((e) => ({ orig: e as LifeEvent | undefined, type: e.type, date: e.date?.text ?? '', place: e.place ?? '' })),
   );
 
+  // raw: se guardan tal cual en la persona.
+  let media = $state.raw<MediaLink[]>(original?.media ?? []);
+  let addingPhotos = $state(false);
+
+  async function addPhotos(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const files = [...(input.files ?? [])];
+    input.value = '';
+    problem = '';
+    addingPhotos = true;
+    for (const f of files) {
+      const file = `foto-${newId()}.jpg`;
+      try {
+        await storePhoto(file, f);
+        media = [...media, { file, title: f.name.replace(/\.[^.]+$/, ''), format: 'jpeg', ...(media.length ? {} : { primary: true }) }];
+      } catch {
+        problem = `No se pudo abrir "${f.name}" como imagen.`;
+      }
+    }
+    addingPhotos = false;
+  }
+  const setPrimary = (i: number) => (media = media.map((m, j) => (j === i ? { ...m, primary: true } : m.primary ? { ...m, primary: false } : m)));
+
   let mode = $state<'form' | 'pick' | 'pick-family'>('form');
   let picked = $state<Person | undefined>();
   let confirmDelete = $state(false);
@@ -115,6 +141,7 @@
       kept.push(base);
     }
     p.events = kept;
+    p.media = structuredClone(media);
   }
 
   function label(name: string) {
@@ -137,6 +164,7 @@
   }
 
   function save() {
+    if (app.readOnly || addingPhotos) return;
     problem = '';
     if (!givenNames.trim() && !surname.trim() && !surname2.trim()) {
       problem = 'Escriba al menos un nombre o un apellido.';
@@ -146,6 +174,7 @@
     try {
       if (original) {
         app.edit(`Editar: ${label(name)}`, (tx) => applyForm(tx, original.id));
+        if (media !== original.media) cloud.photosAdded();
       } else {
         const newId = app.edit(`Agregar: ${label(name)}`, (tx) => {
           const id = addPerson(tx, { sex });
@@ -230,6 +259,7 @@
         <button type="button" class="btn" onclick={() => linkExisting()}>Otro / no se sabe</button>
       </div>
     {:else}
+      <fieldset disabled={app.readOnly}>
       <div class="grid names">
         <label for="pe-sex">Sexo</label>
         <select id="pe-sex" bind:value={sex}>
@@ -278,12 +308,25 @@
       <h3><label for="pe-notes">Notas</label></h3>
       <textarea id="pe-notes" bind:value={notes} rows="9"></textarea>
 
-      {#if original?.media.length}
-        <h3>Fotos y documentos</h3>
+      <h3>Fotos y documentos</h3>
+      {#if media.length}
         <ul class="media">
-          {#each original.media as m}<li>{m.title || m.file} <small>({m.file}) — archivo aún no cargado</small></li>{/each}
+          {#each media as m, i (m.file + i)}
+            <li>
+              <div class="thumb"><Photo media={m} alt={m.title || m.file} /></div>
+              <span>{m.title || m.file} <small>{m.file}</small></span>
+              <button type="button" class="btn" disabled={m.primary} onclick={() => setPrimary(i)}>{m.primary ? 'Principal' : 'Hacer principal'}</button>
+              <button type="button" class="btn" aria-label="Quitar foto" onclick={() => (media = media.filter((_, j) => j !== i))}>✕</button>
+            </li>
+          {/each}
         </ul>
       {/if}
+      <label class="linkbtn addphoto">
+        ＋ Agregar foto…
+        <input type="file" accept="image/*" multiple onchange={addPhotos} aria-label="Agregar foto" />
+      </label>
+      {#if addingPhotos}<span role="status">Preparando…</span>{/if}
+      </fieldset>
     {/if}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   </div>
@@ -294,12 +337,12 @@
       <button type="button" class="btn danger" onclick={remove}>Sí, eliminar</button>
       <button type="button" class="btn" onclick={() => (confirmDelete = false)}>No</button>
     {:else}
-      {#if original}
+      {#if original && !app.readOnly}
         <button type="button" class="btn danger left" onclick={() => (confirmDelete = true)}>Eliminar…</button>
       {/if}
-      <button type="button" class="btn" onclick={close}>Cancelar</button>
-      {#if mode === 'form'}
-        <button type="button" class="btn primary" onclick={save} title="Ctrl+Enter">Guardar</button>
+      <button type="button" class="btn" onclick={close}>{app.readOnly ? 'Cerrar' : 'Cancelar'}</button>
+      {#if mode === 'form' && !app.readOnly}
+        <button type="button" class="btn primary" onclick={save} disabled={addingPhotos} title="Ctrl+Enter">Guardar</button>
       {/if}
     {/if}
   {/snippet}
@@ -315,7 +358,15 @@
   .options { display: flex; flex-direction: column; gap: 0.4em; align-items: flex-start; }
   .problem { padding: 0.3em 0.6em; }
   .left, .confirm { margin-right: auto; }
-  .media small { color: var(--muted); }
+  fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
+  .media { list-style: none; margin: 0 0 0.5em; padding: 0; }
+  .media li { display: flex; align-items: center; gap: 0.6em; padding: 0.3em 0; border-bottom: 1px solid var(--line-soft); }
+  .media li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .media small { color: var(--muted); display: block; font-size: 0.8em; }
+  .thumb { width: 5em; max-height: 6em; display: flex; }
+  .addphoto { position: relative; display: inline-block; overflow: hidden; }
+  .addphoto input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+  .addphoto:focus-within { outline: 3px solid var(--focus); }
   @media (max-width: 760px) {
     .names { grid-template-columns: max-content minmax(0, 1fr); }
     .events { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.2em; }

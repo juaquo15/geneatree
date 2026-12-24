@@ -13,3 +13,7 @@
 # Archivos con hash en el nombre: se pueden guardar en caché para siempre.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# El navegador debe ver siempre la última versión del service worker.
+/sw.js
+  Cache-Control: no-cache

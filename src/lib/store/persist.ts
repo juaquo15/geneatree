@@ -2,10 +2,11 @@
 
 import type { Change } from '../model/edit';
 import type { Family, Person, TreeData } from '../model/types';
+import type { Outbox, OutboxEntry, Touched } from '../sync/engine';
 
 const DB_NAME = 'geneatree';
-const VERSION = 2;
-const ALL = ['people', 'families', 'changes', 'trash'];
+const VERSION = 3;
+const ALL = ['people', 'families', 'changes', 'trash', 'outbox'];
 
 export interface TrashEntry {
   id: string;
@@ -42,6 +43,7 @@ function open(): Promise<IDBDatabase> {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' });
       }
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+      if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'file' });
       // v1 guardaba todo el árbol en un solo registro: se migra a registros separados.
       if (e.oldVersion === 1 && db.objectStoreNames.contains('trees')) {
         const old = t.objectStore('trees').get('local');
@@ -61,10 +63,11 @@ function open(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-export async function saveTree(tree: TreeData): Promise<void> {
+/** Reemplaza el árbol. Al importar otro archivo se borran también historial, papelera y pendientes. */
+export async function saveTree(tree: TreeData, opts: { keepHistory?: boolean } = {}): Promise<void> {
   const db = await open();
   const t = db.transaction(ALL, 'readwrite');
-  for (const s of ALL) t.objectStore(s).clear();
+  for (const s of opts.keepHistory ? ['people', 'families'] : ALL) t.objectStore(s).clear();
   const ps = t.objectStore('people');
   for (const p of tree.people.values()) ps.put(p);
   const fs = t.objectStore('families');
@@ -88,7 +91,7 @@ export async function loadTree(): Promise<TreeData | undefined> {
   };
 }
 
-export async function saveChange(change: Change, trash?: TrashEntry): Promise<void> {
+export async function saveChange(change: Change, trash?: TrashEntry, pending: OutboxEntry[] = []): Promise<void> {
   const db = await open();
   const t = db.transaction(ALL, 'readwrite');
   const ps = t.objectStore('people');
@@ -103,7 +106,82 @@ export async function saveChange(change: Change, trash?: TrashEntry): Promise<vo
   }
   t.objectStore('changes').put(change);
   if (trash) t.objectStore('trash').put(trash);
+  for (const e of pending) t.objectStore('outbox').put(e);
   await done(t);
+}
+
+/** Guarda lo que cambió por la sincronización: no es una edición, así que no va al historial. */
+export async function saveSynced(
+  tree: TreeData,
+  touched: Touched,
+  outbox: { removed: string[]; kept: OutboxEntry[] } = { removed: [], kept: [] },
+): Promise<void> {
+  const db = await open();
+  const t = db.transaction(['people', 'families', 'outbox'], 'readwrite');
+  const put = (store: string, ids: Set<string>, from: Map<string, unknown>) => {
+    const s = t.objectStore(store);
+    for (const id of ids) {
+      const r = from.get(id);
+      if (r) s.put(r);
+      else s.delete(id);
+    }
+  };
+  put('people', touched.people, tree.people);
+  put('families', touched.families, tree.families);
+  for (const k of outbox.removed) t.objectStore('outbox').delete(k);
+  for (const e of outbox.kept) t.objectStore('outbox').put(e);
+  await done(t);
+}
+
+export async function loadOutbox(): Promise<Outbox> {
+  const db = await open();
+  const all = await req(db.transaction('outbox').objectStore('outbox').getAll() as IDBRequest<OutboxEntry[]>);
+  return new Map(all.map((e) => [e.key, e]));
+}
+
+export async function getMeta<T>(key: string): Promise<T | undefined> {
+  const db = await open();
+  return req(db.transaction('meta').objectStore('meta').get(key) as IDBRequest<T | undefined>);
+}
+
+export async function setMeta(key: string, value: unknown): Promise<void> {
+  const db = await open();
+  const t = db.transaction('meta', 'readwrite');
+  if (value === undefined) t.objectStore('meta').delete(key);
+  else t.objectStore('meta').put(value, key);
+  await done(t);
+}
+
+/** Últimas ediciones, de la más reciente a la más antigua. */
+export async function loadChanges(limit: number): Promise<{ list: Change[]; total: number }> {
+  const db = await open();
+  const all = await req(db.transaction('changes').objectStore('changes').getAll() as IDBRequest<Change[]>);
+  all.sort((a, b) => b.at.localeCompare(a.at));
+  return { list: all.slice(0, limit), total: all.length };
+}
+
+export interface PhotoEntry {
+  /** Clave de la foto: el nombre de archivo en minúsculas (ver photos.ts). */
+  file: string;
+  blob: Blob;
+  uploaded: boolean;
+}
+
+export async function getPhoto(file: string): Promise<PhotoEntry | undefined> {
+  const db = await open();
+  return req(db.transaction('photos').objectStore('photos').get(file) as IDBRequest<PhotoEntry | undefined>);
+}
+
+export async function putPhoto(entry: PhotoEntry): Promise<void> {
+  const db = await open();
+  const t = db.transaction('photos', 'readwrite');
+  t.objectStore('photos').put(entry);
+  await done(t);
+}
+
+export async function photoKeys(): Promise<Set<string>> {
+  const db = await open();
+  return new Set((await req(db.transaction('photos').objectStore('photos').getAllKeys())) as string[]);
 }
 
 const TRASH_DAYS = 30;
@@ -131,6 +209,11 @@ export async function removeTrash(id: string): Promise<void> {
   await done(t);
 }
 
-export async function clearTree(): Promise<void> {
-  await saveTree({ people: new Map(), families: new Map(), warnings: [], preservedTags: new Map() });
+/** Borra todo lo de este navegador: árbol, historial, pendientes, fotos y vínculo con la nube. */
+export async function clearAll(): Promise<void> {
+  const db = await open();
+  const stores = [...ALL, 'meta', 'photos'];
+  const t = db.transaction(stores, 'readwrite');
+  for (const s of stores) t.objectStore(s).clear();
+  await done(t);
 }

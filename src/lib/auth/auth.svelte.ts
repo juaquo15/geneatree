@@ -1,24 +1,32 @@
 // Estado de sesión. No hay registro: las cuentas las crea el dueño en Supabase.
 
-import type { Session } from '@supabase/supabase-js';
-import { AUTH_REQUIRED, setRemember, supabase } from './client';
+import { AUTH_REQUIRED, forgetSession, setRemember, storedUser, supabase } from './client';
 
 class AuthState {
   status = $state<'checking' | 'out' | 'in'>(AUTH_REQUIRED ? 'checking' : 'in');
+  userId = $state('');
   email = $state('');
   error = $state('');
   busy = $state(false);
 
   async init() {
     if (!AUTH_REQUIRED) return;
-    supabase.auth.onAuthStateChange((_event, session) => this.apply(session));
-    const { data } = await supabase.auth.getSession();
-    this.apply(data.session);
+    // Con una sesión guardada se entra de inmediato: sin red, renovar el token tarda y falla,
+    // y los datos de este equipo deben poder abrirse igual. Si la sesión ya no vale,
+    // supabase-js la borra y avisa con SIGNED_OUT.
+    this.apply(storedUser() ?? null, 'checking');
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (session) this.apply({ id: session.user.id, email: session.user.email ?? '' });
+      else if (event === 'SIGNED_OUT') this.apply(null);
+    });
+    await supabase.auth.getSession();
+    this.apply(storedUser() ?? null);
   }
 
-  private apply(session: Session | null) {
-    this.email = session?.user.email ?? '';
-    this.status = session ? 'in' : 'out';
+  private apply(user: { id: string; email: string } | null, otherwise: 'checking' | 'out' = 'out') {
+    this.userId = user?.id ?? '';
+    this.email = user?.email ?? '';
+    this.status = user ? 'in' : otherwise;
   }
 
   async signIn(email: string, password: string, remember: boolean) {
@@ -43,7 +51,11 @@ class AuthState {
   }
 
   async signOut() {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    // Sin red, supabase-js conserva la sesión: aquí "Salir" siempre sale.
+    if (error) forgetSession();
+    // Recargar deja la memoria limpia para la próxima persona que entre.
+    location.reload();
   }
 }
 
