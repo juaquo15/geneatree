@@ -29,6 +29,8 @@ const RETRY_MIN = 5_000;
 const RETRY_MAX = 300_000;
 /** Sin acceso a change_log (editores y lectores) se baja todo cada tanto. */
 const REFRESH = 12 * 3600_000;
+/** Cada cuánto se confirma el rol, además de al abrir: el árbol puede cambiar de dueño. */
+const ROLE_CHECK = 10 * 60_000;
 const BACKUP = 7 * 86400_000;
 /** Espera tras un fallo de fotos o respaldo (p. ej. los buckets no existen aún). */
 const FILES_RETRY = 3600_000;
@@ -57,6 +59,7 @@ class CloudState {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private failures = 0;
   private filesAfter = 0;
+  private roleAt = 0;
   /** Se pidió sincronizar durante una sincronización: hay que hacer otra al terminar. */
   private again = false;
   private started = false;
@@ -184,6 +187,13 @@ class CloudState {
       }
       this.connect({ userId: auth.userId, email: auth.email, ...found, cursor: 0, fullAt: 0 });
     }
+    if (Date.now() - this.roleAt > ROLE_CHECK) {
+      const now = await this.membership();
+      if (!now || now.treeId !== this.link!.treeId) throw new Error('su cuenta ya no tiene acceso a este árbol');
+      // Cada rol lee distinto (solo el dueño ve el historial): con otro rol se baja todo de nuevo.
+      if (now.role !== this.link!.role) this.connect({ ...this.link!, role: now.role, cursor: 0, fullAt: 0 });
+      this.roleAt = Date.now();
+    }
     const link = this.link!;
     const remote = this.remote!;
 
@@ -197,9 +207,6 @@ class CloudState {
         await this.saveLink({ cursor: r.cursor });
       }
     } else if (!this.outbox.size && Date.now() - link.fullAt > REFRESH) {
-      const now = await this.membership();
-      if (!now || now.treeId !== link.treeId) throw new Error('su cuenta ya no tiene acceso a este árbol');
-      if (now.role !== link.role) this.connect({ ...link, role: now.role });
       await this.download();
     }
     this.phase = 'on';

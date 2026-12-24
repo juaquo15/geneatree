@@ -59,13 +59,22 @@ por diferencias y sube respaldos, así que conviene que lo sea quien edita a dia
 3. En el SQL Editor, reemplazando los dos correos y el id del árbol:
 
 ```sql
-begin;
-update public.tree_members set role = 'editor'
-where tree_id = 'ID-DEL-ARBOL' and user_id = (select id from auth.users where email = 'CORREO-ACTUAL');
-insert into public.tree_members (tree_id, user_id, role)
-select 'ID-DEL-ARBOL', id, 'owner' from auth.users where email = 'CORREO-NUEVO';
-commit;
+do $$
+declare
+  arbol uuid := 'ID-DEL-ARBOL';
+  actual uuid := (select id from auth.users where email = lower('CORREO-ACTUAL'));
+  nuevo uuid := (select id from auth.users where email = lower('CORREO-NUEVO'));
+begin
+  if nuevo is null then raise exception 'No hay una cuenta con el correo nuevo: no se cambió nada'; end if;
+  update public.tree_members set role = 'editor' where tree_id = arbol and user_id = actual and role = 'owner';
+  if not found then raise exception 'El correo actual no es dueño de ese árbol: no se cambió nada'; end if;
+  insert into public.tree_members (tree_id, user_id, role) values (arbol, nuevo, 'owner')
+  on conflict (tree_id, user_id) do update set role = 'owner';
+end $$;
 ```
+
+   Si un correo está mal escrito, se detiene sin cambiar nada. El dueño anterior queda como
+   editor: su equipo recibe lo que escriban otros al abrir la app, como mucho cada 12 horas.
 
 4. En el equipo de esa persona: entrar en geneatree.pages.dev, esperar la descarga y usar
    *Instalar GeneaTree* en la barra de direcciones de Chrome o Edge.

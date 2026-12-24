@@ -204,3 +204,21 @@ test('F-66 Salir con cambios sin enviar pregunta antes', async ({ context }) => 
   await expect.poll(() => asked).toContain('1 cambio');
   await expect(primary(page)).toBeVisible();
 });
+
+test('F-70 al traspasar el árbol, el equipo del dueño anterior sigue recibiendo cambios', async ({ context }) => {
+  const cloud = new FakeCloud();
+  const page = await open(context, cloud);
+  cloud.role = 'editor';
+  cloud.change('persons', (p) => p.rin === 1, { given_names: 'Escrito Por El Nuevo' });
+  await page.reload();
+  await expect(primary(page)).toContainText('Escrito Por El Nuevo');
+  await expect(status(page)).toHaveText(SAVED);
+
+  // Y al revés: quien pasa a ser dueño empieza a seguir el historial.
+  cloud.role = 'owner';
+  await page.reload();
+  await expect(status(page)).toHaveText(SAVED);
+  cloud.change('persons', (p) => p.rin === 1, { given_names: 'Segundo Cambio' });
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await expect(primary(page)).toContainText('Segundo Cambio');
+});
