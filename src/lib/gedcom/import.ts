@@ -40,11 +40,20 @@ export function importGedcom(text: string): TreeData {
   };
 
   const idOf = new Map<string, string>();
+  const taken = new Set<string>();
   for (const r of records) {
     if (!r.xref || (r.tag !== 'INDI' && r.tag !== 'FAM')) continue;
     const uid = childValue(r, '_UID')?.trim();
     // Siempre en minúsculas: el exportador puede escribir este id como _UID y al volver se lee así.
-    idOf.set(r.xref, (uid || r.xref.replace(/@/g, '')).toLowerCase());
+    const own = r.xref.replace(/@/g, '').toLowerCase();
+    let id = uid?.toLowerCase() || own;
+    // Un _UID repetido fundiría dos registros en uno: el segundo se queda con su número.
+    if (taken.has(id)) {
+      warnings.push({ kind: 'duplicate-uid', line: r.line, message: `${r.xref} repite el _UID de otro registro: ${id}` });
+      id = own;
+    }
+    taken.add(id);
+    idOf.set(r.xref, id);
   }
   const ref = (xref: string, from: GedNode): string | undefined => {
     const id = idOf.get(xref.trim());

@@ -185,3 +185,11 @@ describe('planSync', () => {
     expect(countPlan(planSync(after, desired))).toBe(0);
   });
 });
+
+it('dos fotos con el mismo archivo se emparejan por posición, no por su uuid', () => {
+  const none = { persons: [], families: [], family_children: [], events: [] };
+  const photo = (position: number, title: string, id?: string) => ({ tree_id: 't', person_id: 'p', file: 'a.jpg', position, title, ...(id && { id }) });
+  const base = { ...none, media: [photo(1, 'dos', 'aaa'), photo(0, 'uno', 'bbb')] } as unknown as Rows;
+  const want = { ...none, media: [photo(0, 'uno'), photo(1, 'dos')] } as unknown as Rows;
+  expect(countPlan(planSync(base, want, { persons: new Set(['p']), families: new Set() }))).toBe(0);
+});
