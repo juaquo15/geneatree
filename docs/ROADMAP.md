@@ -98,6 +98,7 @@ local ni de los secretos de GitHub.
   para que el proyecto gratuito no se pause
 - ✅ Respaldo semanal: la app del dueño sube el GEDCOM comprimido al bucket privado `respaldos`
   (quedan los 12 últimos). Buckets creados en Supabase el 24 de dic de 2026; falta ver el primer respaldo real
+  El 24 de dic se corrigió el tipo del archivo (el bucket lo habría rechazado); falta ver el primer respaldo real
 
 **Aceptación:** catálogo S-01 a S-12 verde contra `geneatree-test`; migración del
 archivo real a `prod` con conteos idénticos (personas, familias, eventos, notas).

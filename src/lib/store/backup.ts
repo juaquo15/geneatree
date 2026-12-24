@@ -7,13 +7,16 @@ import type { TreeData } from '../model/types';
 const BUCKET = 'respaldos';
 const KEEP = 12;
 
+// El tipo va en el Blob: storage-js ignora `contentType` con un Blob y el bucket solo admite application/gzip.
 const gzip = (text: string): Promise<Blob> =>
-  new Response(new Blob(['﻿', text]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  new Response(new Blob(['﻿', text]).stream().pipeThrough(new CompressionStream('gzip')), {
+    headers: { 'Content-Type': 'application/gzip' },
+  }).blob();
 
 export async function uploadBackup(client: SupabaseClient, treeId: string, tree: TreeData, now = new Date()): Promise<void> {
   const files = client.storage.from(BUCKET);
   const name = `${now.toISOString().slice(0, 10)}.ged.gz`;
-  const up = await files.upload(`${treeId}/${name}`, await gzip(exportGedcom(tree, { now })), { upsert: true, contentType: 'application/gzip' });
+  const up = await files.upload(`${treeId}/${name}`, await gzip(exportGedcom(tree, { now })), { upsert: true });
   if (up.error) throw up.error;
   const { data } = await files.list(treeId, { limit: 1000 });
   const old = (data ?? [])
