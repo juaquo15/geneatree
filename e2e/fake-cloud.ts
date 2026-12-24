@@ -162,6 +162,12 @@ export class FakeCloud {
       const body = this.objects.get(path);
       return body ? route.fulfill({ body, contentType: 'image/jpeg', headers }) : route.fulfill({ status: 404, json: { message: 'no existe' }, headers });
     }
+    // Como el bucket real: rechaza la parte cuyo tipo no está permitido (allowed_mime_types).
+    const sent = route.request().postDataBuffer()?.toString('latin1') ?? '';
+    const type = /name="contentType"\r\n\r\n([^\r]+)/.exec(sent)?.[1] ?? /filename="[^"]*"\r\nContent-Type: ([^\r]+)/i.exec(sent)?.[1];
+    if (type !== (path.startsWith('respaldos/') ? 'application/gzip' : 'image/jpeg')) {
+      return route.fulfill({ status: 415, json: { statusCode: '415', error: 'invalid_mime_type', message: `mime type ${type} is not supported` }, headers });
+    }
     this.objects.set(path, route.request().postDataBuffer() ?? Buffer.alloc(0));
     return route.fulfill({ json: { Key: path, Id: 'x' }, headers });
   }

@@ -85,7 +85,7 @@ local ni de los secretos de GitHub.
   "Persona viva" + vínculos (sin fechas, lugares ni notas). Regla: sin defunción ni
   entierro y nacida (o bautizada) hace < 110 años; sin fechas, no vive
 - ✅ Login con correo + contraseña, sesión larga ("recordarme"), sin pantalla de registro
-- ⬜ Desactivar el registro en el panel de Supabase (Authentication → Sign In / Providers →
+- ⬜ **Antes de entregar** (el 24 de dic seguía abierto): desactivar el registro en el panel de Supabase (Authentication → Sign In / Providers →
   "Allow new users to sign up") y activar la protección de contraseñas filtradas
 - ✅ Script local `scripts/migrate.ts`: GEDCOM → Supabase, idempotente por `_UID`.
   Corrido contra el proyecto real el 6 de dic de 2026 (32.497 personas, 12.431 familias): un
@@ -96,8 +96,9 @@ local ni de los secretos de GitHub.
   No es una transacción: si se corta, volver a ejecutarlo converge
 - ✅ Acción programada (`.github/workflows/keepalive.yml`, cada 3 días) que llama a `public.ping()`
   para que el proyecto gratuito no se pause
-- 🔶 Respaldo semanal: la app del dueño sube el GEDCOM comprimido al bucket privado `respaldos`
-  (quedan los 12 últimos). Falta aplicar `20261224000000_fotos_y_respaldos.sql` en Supabase
+- ✅ Respaldo semanal: la app del dueño sube el GEDCOM comprimido al bucket privado `respaldos`
+  (quedan los 12 últimos). Buckets creados en Supabase el 24 de dic de 2026; falta ver el primer respaldo real
+  El 24 de dic se corrigió el tipo del archivo (el bucket lo habría rechazado); falta ver el primer respaldo real
 
 **Aceptación:** catálogo S-01 a S-12 verde contra `geneatree-test`; migración del
 archivo real a `prod` con conteos idénticos (personas, familias, eventos, notas).
@@ -121,7 +122,7 @@ archivo real a `prod` con conteos idénticos (personas, familias, eventos, notas
 
 - ✅ Cargador masivo: elegir la carpeta `genes\`, emparejar con las rutas `OBJE` y reducir a 1600 px.
   Falta correrlo con las 286 fotos reales
-- 🔶 Bucket privado `fotos` con políticas por rol; copia local para verlas sin conexión. Falta aplicar la migración
+- ✅ Bucket privado `fotos` con políticas por rol; copia local para verlas sin conexión (migración aplicada el 24 de dic de 2026)
 - ✅ Agregar fotos desde la ficha y elegir la principal
 - ✅ Reportes para imprimir: hoja de grupo familiar, antepasados, descendientes, ficha individual
 - ✅ Exportar GEDCOM 5.5 (vuelve a poner el materno en `NSFX` para compatibilidad), con botón en la barra
