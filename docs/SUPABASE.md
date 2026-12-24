@@ -39,3 +39,33 @@ npm run migrate -- ruta/al/archivo.ged
 - Quien ya no está en el GEDCOM se retira con `deleted_at` y vuelve si reaparece.
 - No es una transacción: si se corta, volver a ejecutarlo termina el trabajo.
 - `media.storage_path` y `living_override` no se tocan.
+
+## 5. Fotos y respaldos
+
+Aplicar `supabase/migrations/20261224000000_fotos_y_respaldos.sql` (SQL Editor). Crea los buckets
+privados `fotos` y `respaldos`. Hasta entonces la app sincroniza los datos igual, pero las
+fotos quedan solo en cada equipo y no hay respaldo semanal.
+
+Para restaurar un respaldo: *Storage → respaldos*, descargar el `.ged.gz`, descomprimirlo y
+volver al paso 4 (`npm run migrate`, primero con `--dry`).
+
+## 6. Entregar el árbol a otra cuenta
+
+Cada árbol tiene **un solo dueño** (`tree_members_one_owner_idx`). Solo el dueño sincroniza
+por diferencias y sube respaldos, así que conviene que lo sea quien edita a diario.
+
+1. Hacer antes la última migración: `migrate.ts` necesita ser dueño para recalcular quién está vivo.
+2. *Authentication → Users → Add user*, con correo, contraseña y "Auto Confirm User".
+3. En el SQL Editor, reemplazando los dos correos y el id del árbol:
+
+```sql
+begin;
+update public.tree_members set role = 'editor'
+where tree_id = 'ID-DEL-ARBOL' and user_id = (select id from auth.users where email = 'CORREO-ACTUAL');
+insert into public.tree_members (tree_id, user_id, role)
+select 'ID-DEL-ARBOL', id, 'owner' from auth.users where email = 'CORREO-NUEVO';
+commit;
+```
+
+4. En el equipo de esa persona: entrar en geneatree.pages.dev, esperar la descarga y usar
+   *Instalar GeneaTree* en la barra de direcciones de Chrome o Edge.
