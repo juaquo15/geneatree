@@ -38,6 +38,8 @@ export interface MediaLink {
   note?: string;
   primary?: boolean;
   extra?: RawNode[];
+  /** Objeto en el bucket privado de fotos, si ya se subió. No va al GEDCOM. */
+  storagePath?: string;
 }
 
 export interface ParentLink {

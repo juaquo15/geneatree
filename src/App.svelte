@@ -4,8 +4,16 @@
   import { auth } from './lib/auth/auth.svelte';
   import { AUTH_REQUIRED } from './lib/auth/client';
   import LoginScreen from './lib/ui/LoginScreen.svelte';
-  import { clearTree } from './lib/store/persist';
-  import { downloadGedcom } from './lib/store/download';
+  import { clearAll } from './lib/store/persist';
+  import { tab } from './lib/store/tab.svelte';
+  import { cloud } from './lib/sync/cloud.svelte';
+  import { warmSearch } from './lib/model/search';
+  import CloudStatus from './lib/ui/CloudStatus.svelte';
+  import ReportView from './lib/ui/ReportView.svelte';
+  import HistoryDialog from './lib/ui/HistoryDialog.svelte';
+  import PhotosDialog from './lib/ui/PhotosDialog.svelte';
+  import DuplicatesDialog from './lib/ui/DuplicatesDialog.svelte';
+  import PlacesDialog from './lib/ui/PlacesDialog.svelte';
   import { spouseFamilies, parentFamily } from './lib/model/tree';
   import { unparsedDates } from './lib/model/review';
   import FamilyView from './lib/ui/FamilyView.svelte';
@@ -22,7 +30,11 @@
 
   onMount(() => auth.init());
   $effect(() => {
-    if (auth.status === 'in') untrack(() => app.init());
+    if (auth.status === 'in') untrack(() => tab.acquire().then(() => (AUTH_REQUIRED ? cloud.start() : app.init())));
+  });
+
+  $effect(() => {
+    if (app.status === 'ready') untrack(() => warmSearch(app.tree!.people.values()));
   });
 
   const TABS: { id: View; label: string }[] = [
@@ -40,6 +52,10 @@
 
   function onKey(e: KeyboardEvent) {
     if (app.status !== 'ready' || app.dialog) return;
+    if (app.report) {
+      if (e.key === 'Escape') app.report = undefined;
+      return;
+    }
     const target = e.target as HTMLElement;
     const typing = target.matches('input, textarea, select');
     const key = e.key.toLowerCase();
@@ -84,8 +100,11 @@
   const reviewCount = $derived(app.tree ? unparsedDates(app.tree).length : 0);
 
   async function forget() {
-    if (!confirm('¿Borrar la copia del árbol guardada en este navegador? El archivo GEDCOM original no se toca.')) return;
-    await clearTree();
+    const warning = cloud.pending
+      ? `Hay ${cloud.pending} cambios que todavía no llegan a la nube y se perderán. ¿Borrar de todas formas la copia de este navegador?`
+      : '¿Borrar la copia del árbol guardada en este navegador, con su historial y sus fotos? El archivo GEDCOM original no se toca.';
+    if (!confirm(warning)) return;
+    await clearAll();
     location.reload();
   }
 
@@ -116,29 +135,46 @@
       <button onclick={() => app.goHome()} title="Ir a la persona inicial (Ctrl+Inicio)">⌂ Inicio</button>
       <button onclick={() => app.back()} title="Volver (Alt+←)">← Volver</button>
       <button onclick={() => (app.dialog = { type: 'search' })} title="Buscar en nombres, lugares y notas (Ctrl+F)">Buscar</button>
+      {#if !app.readOnly}
       <button onclick={() => (app.dialog = { type: 'add-person', relation: { kind: 'none' } })}>＋ Persona</button>
       <button onclick={() => app.undo()} disabled={!app.undoLabel} title={app.undoLabel ? `Deshacer: ${app.undoLabel} (Ctrl+Z)` : 'Nada que deshacer'}>↶ Deshacer</button>
       {#if reviewCount}
         <button onclick={() => (app.dialog = { type: 'review-dates' })}>Fechas por revisar ({reviewCount})</button>
       {/if}
       <button onclick={() => (app.dialog = { type: 'trash' })}>Papelera</button>
-      <span class="saved" aria-live="polite">{app.saving ? 'Guardando…' : app.undoLabel ? 'Guardado ✓' : ''}</span>
+      <button onclick={() => (app.dialog = { type: 'history' })}>Historial</button>
+      <button onclick={() => (app.dialog = { type: 'photos' })}>Fotos</button>
+      <button onclick={() => (app.dialog = { type: 'duplicates' })} title="Buscar personas repetidas">Repetidos</button>
+      <button onclick={() => (app.dialog = { type: 'places' })} title="Unificar lugares escritos de varias formas">Lugares</button>
+      {/if}
+      <button onclick={() => (app.report = 'family')} title="Hojas para imprimir de la persona seleccionada">Imprimir</button>
+      <CloudStatus />
     {/if}
     <span class="spacer"></span>
     <button onclick={() => app.zoom(-0.1)} aria-label="Letra más chica">A−</button>
     <button onclick={() => app.zoom(0.1)} aria-label="Letra más grande">A+</button>
     {#if app.status === 'ready'}
-      <button onclick={() => fileInput?.click()} title="Reemplazar con otro archivo GEDCOM">Importar…</button>
-      <button onclick={() => app.tree && downloadGedcom(app.tree)} title="Descargar una copia de todo el árbol en formato GEDCOM">Exportar GEDCOM</button>
+      {#if cloud.phase === 'off'}<button onclick={() => fileInput?.click()} title="Reemplazar con otro archivo GEDCOM">Importar…</button>{/if}
+      <button onclick={() => app.saveCopy()} title="Descargar una copia de todo el árbol en formato GEDCOM">Exportar GEDCOM</button>
       <button onclick={forget} title="Borrar la copia guardada en este navegador">Borrar copia local</button>
     {/if}
+    <a href="/guia/" target="_blank" rel="noopener">Ayuda</a>
     {#if AUTH_REQUIRED}
       <span class="who" title="Sesión iniciada">{auth.email}</span>
       <button onclick={() => auth.signOut()}>Salir</button>
     {/if}
   </header>
 
-  {#if app.status === 'ready'}
+  {#if cloud.phase === 'choose'}
+    <p class="banner" role="status">
+      Su árbol está en la nube, pero este navegador tiene otra copia que no está conectada.
+      <button onclick={() => cloud.useCloud()}>Usar el árbol de la nube</button>
+      Antes se descargará la copia de este navegador.
+    </p>
+  {/if}
+  {#if app.status === 'ready' && app.report}
+    <main><ReportView /></main>
+  {:else if app.status === 'ready'}
     <nav class="tabs" aria-label="Vistas">
       {#each TABS as tab}
         <button class:active={app.view === tab.id} aria-current={app.view === tab.id} onclick={() => app.setView(tab.id)}>
@@ -151,6 +187,10 @@
       <p class="banner" role="status">{app.notice} <button onclick={() => (app.notice = '')}>Entendido</button></p>
     {/if}
     {#if app.error}<p class="banner error">{app.error}</p>{/if}
+    {#if cloud.problem}<p class="banner error" role="alert">{cloud.problem} Sus cambios siguen guardados en este equipo.</p>{/if}
+    {#if app.copyDue && cloud.phase !== 'on'}
+      <p class="banner" role="status">Hace más de una semana que no guarda una copia de su trabajo. <button onclick={() => app.saveCopy()}>Guardar copia ahora</button></p>
+    {/if}
     <main>
       {#if app.view === 'family'}
         <FamilyView bind:this={view} />
@@ -185,10 +225,30 @@
       <ReviewDatesDialog />
     {:else if app.dialog?.type === 'trash'}
       <TrashDialog />
+    {:else if app.dialog?.type === 'history'}
+      <HistoryDialog />
+    {:else if app.dialog?.type === 'photos'}
+      <PhotosDialog />
+    {:else if app.dialog?.type === 'duplicates'}
+      <DuplicatesDialog />
+    {:else if app.dialog?.type === 'places'}
+      <PlacesDialog />
     {/if}
   {:else}
     <main class="welcome">
-      {#if app.status === 'loading'}
+      {#if tab.busy}
+        <h1>GeneaTree ya está abierto</h1>
+        <p>El árbol está abierto en otra ventana. Úselo allí, o ciérrelo allí y continúe en esta.</p>
+        <button class="big" onclick={() => tab.useHere()}>Usar en esta ventana</button>
+      {:else if cloud.phase === 'blocked'}
+        <h1>Hay cambios de otra cuenta sin enviar</h1>
+        <p>Este equipo guarda {cloud.pending} cambios de <strong>{cloud.blockedBy}</strong> que todavía no llegan a la nube. Entre con esa cuenta para enviarlos.</p>
+      {:else if cloud.phase === 'downloading'}
+        <h1>Trayendo su árbol de la nube</h1>
+        <p role="status">{cloud.downloaded.toLocaleString('es-CL')} registros… La primera vez puede tardar un par de minutos.</p>
+        {#if cloud.offline}<p>Sin conexión: se seguirá intentando.</p>{/if}
+        {#if cloud.problem}<p class="error" role="alert">{cloud.problem}</p>{/if}
+      {:else if app.status === 'loading' || (cloud.phase === 'checking' && !cloud.offline && !cloud.problem)}
         <p>Abriendo…</p>
       {:else if app.status === 'importing'}
         <p>Importando el archivo… esto puede tardar unos segundos en computadores lentos.</p>
@@ -196,6 +256,7 @@
         <h1>Bienvenido a GeneaTree</h1>
         <p>Para empezar, abra el archivo GEDCOM (<code>.ged</code>) exportado desde Personal Ancestral File
           (Archivo → Exportar → GEDCOM 5.5).</p>
+        {#if cloud.phase === 'checking'}<p class="error" role="alert">{cloud.offline ? 'Sin conexión: todavía no se pudo buscar su árbol en la nube.' : cloud.problem} <button onclick={() => cloud.wake()}>Reintentar</button></p>{/if}
         <p class="privacy">Los datos se leen y guardan <strong>solo en este navegador</strong>. No se envían a ningún servidor.</p>
         <button class="big" onclick={() => fileInput?.click()}>Abrir archivo GEDCOM…</button>
         {#if app.error}<p class="error">{app.error}</p>{/if}
@@ -224,8 +285,8 @@
   .toolbar { border-bottom: 1px solid var(--line-soft); font-size: 0.8em; }
   .brand { margin-right: 1em; }
   .spacer { flex: 1; }
-  .saved { color: var(--muted); min-width: 6em; }
   .who { color: var(--muted); }
+  .toolbar a { color: var(--link); }
   .toolbar button:disabled { opacity: 0.5; cursor: default; }
   .toolbar button {
     padding: 0.15em 0.6em;
@@ -257,5 +318,11 @@
   .privacy { background: var(--info-bg); padding: 0.6em 0.8em; }
   @media (max-width: 760px) {
     .tabs-hint, .statusbar > span:first-child { display: none; }
+  }
+  /* Solo se imprime el reporte. */
+  @media print {
+    .app { height: auto; display: block; }
+    .toolbar, .tabs, .statusbar, .banner { display: none; }
+    main { overflow: visible; }
   }
 </style>

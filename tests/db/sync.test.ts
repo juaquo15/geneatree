@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { importGedcom } from '../../src/lib/gedcom/import';
 import { applyPlan, countPlan, planSync, TABLES, type Plan, type Sink } from '../../src/lib/sync/plan';
 import { toRows, type Rows } from '../../src/lib/sync/toRows';
-import { freshDb, param, type Q } from './setup';
+import { freshDb, sqlSink, type Q } from './setup';
 
 // Reimportar contra el esquema real, como el dueño (rol `authenticated`, con RLS y triggers).
 
@@ -15,41 +15,6 @@ const withoutPedro = fixture.replace(/0 @I3@ INDI[\s\S]*?(?=0 @I4@)/, '').replac
 const PEDRO = [...importGedcom(fixture).people.values()].find((p) => p.givenNames === 'Pedro')!.id;
 
 let db: PGlite;
-
-const where = (key: Record<string, unknown>, from: number) =>
-  Object.keys(key).map((c, i) => `${c} = $${from + i}`).join(' and ');
-
-function sqlSink(q: Q): Sink {
-  const values = (rows: Record<string, unknown>[], cols: string[]) =>
-    rows.map((_, r) => `(${cols.map((_, c) => `$${r * cols.length + c + 1}`).join(',')})`).join(',');
-  const params = (rows: Record<string, unknown>[], cols: string[]) => rows.flatMap((r) => cols.map((c) => param(r[c], c)));
-  return {
-    async insert(table, rows) {
-      const cols = Object.keys(rows[0]!);
-      await q(`insert into public.${table} (${cols}) values ${values(rows, cols)}`, params(rows, cols));
-    },
-    async upsert(table, rows, conflict) {
-      const cols = Object.keys(rows[0]!);
-      const set = cols.filter((c) => !conflict.includes(c)).map((c) => `${c} = excluded.${c}`);
-      await q(
-        `insert into public.${table} (${cols}) values ${values(rows, cols)} on conflict (${conflict}) do update set ${set}`,
-        params(rows, cols),
-      );
-    },
-    async patch(table, keys, set) {
-      const cols = Object.keys(set);
-      for (const key of keys) {
-        await q(
-          `update public.${table} set ${cols.map((c, i) => `${c} = $${i + 1}`)} where ${where(key, cols.length + 1)}`,
-          [...cols.map((c) => param(set[c], c)), ...Object.values(key)],
-        );
-      }
-    },
-    async remove(table, keys) {
-      for (const key of keys) await q(`delete from public.${table} where ${where(key, 1)}`, Object.values(key));
-    },
-  };
-}
 
 /** Como el dueño, en una transacción que se confirma. */
 const asOwner = <T>(fn: (q: Q) => Promise<T>): Promise<T> =>

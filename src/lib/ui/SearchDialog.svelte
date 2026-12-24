@@ -1,17 +1,10 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { app } from '../store/app.svelte';
-  import { foldKeep, fullName, lifeYears } from '../model/format';
+  import { fullName, lifeYears } from '../model/format';
+  import { search, type Hit } from '../model/search';
   import type { Person } from '../model/types';
   import Modal from './Modal.svelte';
-
-  interface Hit {
-    p: Person;
-    where: 'Nombre' | 'Lugar' | 'Nota';
-    text: string;
-    at: number;
-    len: number;
-  }
 
   let query = $state('');
   let debounced = $state('');
@@ -20,27 +13,8 @@
   let list: HTMLUListElement | undefined = $state();
   const MAX = 100;
 
-  const index = $derived(
-    [...app.tree!.people.values()].map((p) => {
-      const name = fullName(p);
-      const places = [...new Set(p.events.map((e) => e.place).filter(Boolean))].join(' · ');
-      return { p, name, fname: foldKeep(name), places, fplaces: foldKeep(places), fnotes: foldKeep(p.notes) };
-    }),
-  );
-
-  const hits = $derived.by(() => {
-    const q = foldKeep(debounced.trim());
-    if (q.length < 2) return [] as Hit[];
-    const out: Hit[] = [];
-    for (const r of index) {
-      let at = r.fname.indexOf(q);
-      if (at >= 0) out.push({ p: r.p, where: 'Nombre', text: r.name, at, len: q.length });
-      else if ((at = r.fplaces.indexOf(q)) >= 0) out.push({ p: r.p, where: 'Lugar', text: r.places, at, len: q.length });
-      else if ((at = r.fnotes.indexOf(q)) >= 0) out.push({ p: r.p, where: 'Nota', text: r.p.notes, at, len: q.length });
-      if (out.length >= MAX) break;
-    }
-    return out;
-  });
+  let bySound = $state(false);
+  const hits = $derived(search(app.tree!.people.values(), debounced, { max: MAX, bySound }));
 
   /** Fragmento alrededor de la coincidencia, en partes (sin HTML). */
   function snippet(h: Hit) {
@@ -87,6 +61,7 @@
     Buscar
     <input bind:value={query} {oninput} onkeydown={onkey} placeholder="ej.: Angamos, Familias Fundadoras, Santiago" autocomplete="off" />
   </label>
+  <label class="sound"><input type="checkbox" bind:checked={bySound} /> Incluir nombres que suenan parecido (Vásquez, Bazques…)</label>
   {#if debounced.trim().length >= 2}
     <p class="count" aria-live="polite">{hits.length >= MAX ? `Más de ${MAX} resultados; escriba más para afinar.` : `${hits.length} resultados`}</p>
     <ul bind:this={list}>
@@ -95,7 +70,7 @@
         <li>
           <button type="button" class:active={i === active} onclick={() => go(h.p)}>
             <span class="name">{fullName(h.p)} <small>{lifeYears(h.p)} · RIN {h.p.rin}</small></span>
-            <span class="snip"><em>{h.where}:</em> {s.before}<mark>{s.match}</mark>{s.after}</span>
+            <span class="snip"><em>{h.where}:</em> {s.before}{#if s.match}<mark>{s.match}</mark>{/if}{s.after}</span>
           </button>
         </li>
       {/each}
@@ -106,6 +81,7 @@
 <style>
   .q { display: flex; gap: 0.5em; align-items: center; }
   .q input { flex: 1; }
+  .sound { display: block; margin-top: 0.4em; font-size: 0.85em; }
   .count { color: var(--muted); font-size: 0.85em; margin: 0.4em 0; }
   ul { list-style: none; margin: 0; padding: 0; }
   li button {

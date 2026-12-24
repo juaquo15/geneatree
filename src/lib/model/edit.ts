@@ -410,3 +410,56 @@ export function sortChildren(tx: EditTx, familyId: string) {
     .sort((a, b) => a[1] - b[1] || a[2] - b[2])
     .map((x) => x[0]);
 }
+
+const sameEvent = (a: LifeEvent, b: LifeEvent) =>
+  a.type === b.type && (a.date?.text ?? '') === (b.date?.text ?? '') && (a.place ?? '') === (b.place ?? '');
+
+/**
+ * Une dos registros de la misma persona: `keepId` conserva sus datos, se completa con los de
+ * `dropId` y hereda sus familias. Lo que difiere no se pierde: eventos y nombre quedan agregados.
+ */
+export function mergePeople(tx: EditTx, keepId: string, dropId: string): void {
+  if (keepId === dropId) throw new Error('Es la misma persona');
+  const keep = tx.person(keepId);
+  const drop = structuredClone(tx.person(dropId));
+  if (keep.sex !== drop.sex && keep.sex !== 'U' && drop.sex !== 'U') throw new Error('Tienen distinto sexo');
+  const familyIds = new Set([...drop.spouseFamilies, ...drop.parents.map((l) => l.familyId)]);
+  for (const id of familyIds) {
+    const f = tx.peekFamily(id);
+    if (!f) continue;
+    const parents = [f.husbandId, f.wifeId];
+    if (parents.includes(keepId) && (parents.includes(dropId) || f.childIds.includes(dropId))) throw new Error('Son cónyuges o padre e hijo: no pueden ser la misma persona');
+    if (f.childIds.includes(keepId) && parents.includes(dropId)) throw new Error('Son padre e hijo: no pueden ser la misma persona');
+  }
+
+  if (keep.sex === 'U') keep.sex = drop.sex;
+  for (const k of ['givenNames', 'surname', 'surname2', 'suffix', 'title', 'nickname'] as const) keep[k] ||= drop[k];
+  const name = (p: Person) => [p.givenNames, p.surname, p.surname2].filter(Boolean).join(' ');
+  if (name(drop) && name(drop) !== name(keep) && !keep.altNames.some((n) => n.value === name(drop))) {
+    keep.altNames.push({ type: '_AKA', value: name(drop) });
+  }
+  for (const n of drop.altNames) if (!keep.altNames.some((x) => x.type === n.type && x.value === n.value)) keep.altNames.push(n);
+  for (const e of drop.events) {
+    const twin = keep.events.find((x) => sameEvent(x, e));
+    if (!twin) keep.events.push(e);
+    else if (e.note && twin.note !== e.note) twin.note = [twin.note, e.note].filter(Boolean).join('\n\n');
+  }
+  if (drop.notes.trim() && !keep.notes.includes(drop.notes.trim())) keep.notes = [keep.notes, drop.notes].filter((s) => s.trim()).join('\n\n');
+  for (const m of drop.media) if (!keep.media.some((x) => x.file === m.file)) keep.media.push(m);
+  if (drop.extra?.length) keep.extra = [...(keep.extra ?? []), ...drop.extra];
+
+  for (const id of familyIds) {
+    if (!tx.peekFamily(id)) continue;
+    const f = tx.family(id);
+    if (f.husbandId === dropId) f.husbandId = keepId;
+    if (f.wifeId === dropId) f.wifeId = keepId;
+    f.childIds = f.childIds.map((c) => (c === dropId ? keepId : c)).filter((c, i, all) => all.indexOf(c) === i);
+    if ((f.husbandId === keepId || f.wifeId === keepId) && !keep.spouseFamilies.includes(id)) keep.spouseFamilies.push(id);
+    const link = drop.parents.find((l) => l.familyId === id);
+    if (link && !keep.parents.some((l) => l.familyId === id)) keep.parents.push(keep.parents.length ? { ...link, primary: false } : link);
+  }
+  const gone = tx.person(dropId);
+  gone.parents = [];
+  gone.spouseFamilies = [];
+  tx.removePerson(dropId);
+}

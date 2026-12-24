@@ -63,7 +63,7 @@ Todo local primero (IndexedDB); la nube llega en H2/H3 sin cambiar la UI.
 - ✅ Lista "Fechas por revisar" con salto al editor
 - ✅ Búsqueda en nombres, lugares y notas (Ctrl+F) con fragmento resaltado
 - ✅ Guardado incremental en IndexedDB (solo registros tocados) + indicador "Guardado ✓"
-- ⬜ Ver el historial de cambios en pantalla (los datos ya se guardan; la UI va con H3)
+- ✅ Ver el historial de cambios en pantalla
 - ⬜ Aceptación A-05 contra PAF (crear 3 generaciones sin mouse): se hace en H5
 
 **Aceptación:** catálogo F-10 a F-19 verde; se puede reproducir en la app, sin mouse,
@@ -96,31 +96,34 @@ local ni de los secretos de GitHub.
   No es una transacción: si se corta, volver a ejecutarlo converge
 - ✅ Acción programada (`.github/workflows/keepalive.yml`, cada 3 días) que llama a `public.ping()`
   para que el proyecto gratuito no se pause
-- ⬜ Respaldo semanal: exportar a GEDCOM y guardar en un bucket privado (y copia
-  descargable por el dueño desde la app)
+- 🔶 Respaldo semanal: la app del dueño sube el GEDCOM comprimido al bucket privado `respaldos`
+  (quedan los 12 últimos). Falta aplicar `20261224000000_fotos_y_respaldos.sql` en Supabase
 
 **Aceptación:** catálogo S-01 a S-12 verde contra `geneatree-test`; migración del
 archivo real a `prod` con conteos idénticos (personas, familias, eventos, notas).
 
 ## H3 · Sincronización offline (1–7 dic)
 
-- ⬜ Cola de cambios en IndexedDB; envío al reconectar; reintentos con espera
-- ⬜ Descarga incremental por `updated_at`
-- ⬜ Conflictos: último en escribir gana **por campo**, con el valor perdido
-  guardado en `change_log` (un solo editor real ⇒ conflictos raros)
-- ⬜ Indicador visible: "Guardado", "Sin conexión — 3 cambios pendientes"
-- ⬜ PWA: manifest, service worker, icono; instalable desde Chrome/Edge
-- ⬜ Arranque rápido: abrir desde IndexedDB primero, sincronizar después
+- ✅ Bandeja de salida en IndexedDB, escrita junto con cada edición; reintentos con espera creciente
+- ✅ Descarga incremental por `change_log` (incluye borrados y vínculos, que `updated_at` no muestra).
+  Solo el dueño lee `change_log`: editores y lectores bajan todo cada 12 horas
+- ✅ Conflictos: se combinan por campo contra la última versión común; en el mismo campo gana lo
+  último enviado y el valor pisado queda en `change_log`
+- ✅ Indicador: "Guardado ✓ en la nube", "Sin conexión — 3 cambios pendientes"
+- ✅ PWA instalable; abre sin conexión (`src/sw.js`)
+- ✅ Arranque desde IndexedDB y sincronización después; una sola ventana a la vez
+- ✅ Descarga completa del proyecto real probada en solo lectura el 24 de dic de 2026:
+  32.497 personas y 12.431 familias en 16 s. El **envío** solo se ha probado en PGlite y con nube simulada
 
 **Aceptación:** F-30 a F-35 verde (incluye editar sin red, cerrar, reabrir y sincronizar).
 
 ## H4 · Fotos, reportes, exportación (8–14 dic)
 
-- ⬜ Cargador masivo: elegir la carpeta `genes\` y emparejar con las 286 rutas
-  `OBJE` del GEDCOM; reducir tamaño en el navegador antes de subir
-- ⬜ Bucket privado; URLs firmadas de corta duración; foto principal en la ficha
-- ⬜ Reportes con CSS de impresión: hoja de grupo familiar, árbol de antepasados
-  (4–5 gen.), descendientes, ficha individual con notas
+- ✅ Cargador masivo: elegir la carpeta `genes\`, emparejar con las rutas `OBJE` y reducir a 1600 px.
+  Falta correrlo con las 286 fotos reales
+- 🔶 Bucket privado `fotos` con políticas por rol; copia local para verlas sin conexión. Falta aplicar la migración
+- ✅ Agregar fotos desde la ficha y elegir la principal
+- ✅ Reportes para imprimir: hoja de grupo familiar, antepasados, descendientes, ficha individual
 - ✅ Exportar GEDCOM 5.5 (vuelve a poner el materno en `NSFX` para compatibilidad), con botón en la barra
 - ⬜ Comprobar que el GEDCOM exportado abre en PAF 5 sin errores
 
@@ -130,11 +133,12 @@ mismos datos; el GEDCOM exportado abre en PAF 5 sin errores.
 ## H5 · Endurecimiento (15–21 dic)
 
 - ⬜ Revisión de seguridad completa (catálogo S-*), incluida revisión manual de políticas RLS
-- ⬜ Rendimiento en "computador lento": Chrome con CPU ×6 más lenta.
-  Metas: abrir < 3 s desde caché, cambiar de persona < 100 ms, buscar < 200 ms
-- ⬜ Accesibilidad: todo usable con teclado, contraste AA, letra 20 px por defecto
+- 🔶 Rendimiento en "computador lento": Chrome con CPU ×6 más lenta.
+  Metas: abrir < 3 s desde caché, cambiar de persona < 100 ms, buscar < 200 ms.
+  Medido el 24 de dic: abrir 3,7–4,4 s (`main` en el mismo equipo: 3,5–3,6 s), navegar 42–46 ms, buscar 0,24–0,45 s
+- 🔶 Accesibilidad: contraste AA calculado para los colores del tema y letra de 20 px; falta la sesión completa solo con teclado (A-05)
 - ⬜ Prueba de aceptación completa contra PAF (A-*), con capturas lado a lado
-- ⬜ Guía de una página en español, letra grande, imprimible (va con el regalo)
+- ✅ Guía de una página (`docs/guia.pdf`, y en la app en *Ayuda*)
 
 ### Dominio propio
 
@@ -145,14 +149,14 @@ mismos datos; el GEDCOM exportado abre en PAF 5 sin errores.
 
 1. Pedir al usuario un **último export GEDCOM** de PAF (él sigue editando hasta entonces)
 2. `scripts/migrate.ts` a `prod`; verificar conteos contra el diálogo de PAF
-3. Crear su cuenta (rol `owner`); instalar la app en su Chrome/Edge; dejar sesión iniciada
+3. Crear su cuenta y transferirle el árbol (solo puede haber un `owner`: ver `docs/SUPABASE.md`, paso 6); instalar la app en su Chrome/Edge; dejar sesión iniciada
 4. Mantener PAF instalado como respaldo durante enero
 5. Entregar la guía impresa
 
 ## H7 · Después de Navidad
 
-Invitar lectores · detección y fusión de duplicados · unificar lugares repetidos ·
-vista de descendencia · búsqueda fonética (Soundex) · reportes adicionales.
+- ✅ Detección y unión de personas repetidas · unificar lugares · búsqueda por sonido · descendencia (reporte)
+- ⬜ Invitar lectores desde la app · reportes adicionales
 
 ---
 
@@ -172,10 +176,12 @@ vista de descendencia · búsqueda fonética (Soundex) · reportes adicionales.
 | F-08 | Recargar la página conserva el árbol (IndexedDB) | e2e | ✅ |
 | F-10–19 | Edición: editar, fecha en vivo, agregar madre/hijo, vincular existente, papelera, deshacer, persistencia, buscar en notas, fechas por revisar | e2e | ✅ |
 | F-20 | Motor de edición: vínculos siempre bidireccionales, deshacer exacto, restaurar sin pisar ediciones posteriores | unidad | ✅ |
-| F-30–35 | Offline: editar sin red, reabrir, sincronizar, resolver conflicto | e2e | ⬜ |
+| F-30–35 | Nube simulada: bajar, editar sin red, reabrir, sincronizar, conflicto, árbol local previo, lector | e2e | ✅ |
+| F-36 | Dos equipos contra el esquema real: conflictos, cortes, RIN repetidos, restaurar | integración (PGlite) | ✅ |
 | F-40 | Ida y vuelta GEDCOM sin pérdida (`tests/export.test.ts`; con el archivo real solo en local, `GED_PATH`) | unidad | ✅ |
 | F-41 | Migración idempotente: correrla dos veces no duplica | integración (PGlite) | ✅ |
-| P-01 | Archivo real (32k) con CPU ×6: abrir 1,6 s · navegar 31 ms · buscar en notas 0,5 s · guardar 0,4 s | e2e local (`GED_PATH`) | ✅ |
+| F-50–55 | Reportes, historial, fotos, repetidos, lugares, instalable | e2e | ✅ |
+| P-01 | Archivo real (32k) con CPU ×6 (medidas en H5): abrir supera la meta de 3 s en el equipo actual | e2e local (`GED_PATH`) | 🔶 |
 
 ### Seguridad
 
@@ -191,9 +197,9 @@ vista de descendencia · búsqueda fonética (Soundex) · reportes adicionales.
 | S-08 | `viewer` no puede escribir; no ve fechas/lugares/notas de vivos | integración (PGlite) | 🔶 |
 | S-09 | `editor` no puede cambiar roles ni borrar el árbol | integración (PGlite) | 🔶 |
 | S-10 | Registro público deshabilitado | integración | ⬜ |
-| S-11 | Fotos: bucket privado, URL firmada expira, sin listado público | integración | ⬜ |
+| S-11 | Fotos y respaldos: buckets privados, acceso por rol, lector sin fotos de vivos | integración (PGlite; falta en Supabase) | 🔶 |
 | S-12 | `change_log` no editable por usuarios (solo inserción vía trigger) | integración (PGlite) | 🔶 |
-| S-13 | Archivo GEDCOM malicioso (enorme, niveles absurdos, refs circulares) no cuelga la app | unidad | ⬜ |
+| S-13 | Archivo GEDCOM malicioso (enorme, niveles absurdos, refs circulares) no cuelga la app | unidad | ✅ |
 | S-14 | La clave `service_role` no aparece en el bundle publicado | CI (busca en `dist/`) | ✅ |
 | S-15 | Revisión manual de RLS + `/security-review` antes de entregar | manual | ⬜ |
 
@@ -226,5 +232,5 @@ vista de descendencia · búsqueda fonética (Soundex) · reportes adicionales.
 | Proyecto Supabase gratuito se pausa | Ping cada 3 días; GitHub avisa por correo si falla |
 | Computador lento | Presupuesto de rendimiento P-01 (solo local, `GED_PATH`); listas virtuales; Web Worker |
 | Correo de login no llega (SMTP gratuito limitado) | Contraseña en vez de enlace mágico; sesión larga |
-| Pérdida de datos | Respaldo semanal GEDCOM + IndexedDB local + PAF conservado en enero |
+| Pérdida de datos | Nube + copia local + respaldo semanal GEDCOM + PAF conservado en enero |
 | Fotos no disponibles a tiempo | H4 fotos es recortable; las rutas quedan guardadas para después |

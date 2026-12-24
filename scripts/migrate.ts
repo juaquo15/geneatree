@@ -14,8 +14,9 @@
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import { importGedcom } from '../src/lib/gedcom/import';
-import { applyPlan, conflictColumns, countPlan, planSync, TABLES, type Row, type Sink, type Table } from '../src/lib/sync/plan';
-import { toRows, type Rows } from '../src/lib/sync/toRows';
+import { applyPlan, countPlan, planSync, TABLES, type Sink } from '../src/lib/sync/plan';
+import { supabaseRemote } from '../src/lib/sync/remote';
+import { toRows } from '../src/lib/sync/toRows';
 
 const need = (name: string): string => {
   const v = process.env[name];
@@ -32,69 +33,23 @@ const supabase = createClient(need('SUPABASE_URL'), need('SUPABASE_PUBLISHABLE_K
   auth: { persistSession: false },
 });
 const treeId = need('TREE_ID');
-const PAGE = 1000;
 
 const ok = <R extends { data: unknown; error: { message: string } | null }>(label: string, res: R): R['data'] => {
   if (res.error) throw new Error(`${label}: ${res.error.message}`);
   return res.data;
 };
 
-// Hasta una página vacía: el servidor puede devolver menos filas que PAGE por pedido.
-async function readAll(table: Table): Promise<Row[]> {
-  const out: Row[] = [];
-  for (;;) {
-    let q = supabase.from(table).select('*').eq('tree_id', treeId);
-    for (const c of conflictColumns(table)) q = q.order(c);
-    const page = ok(table, await q.range(out.length, out.length + PAGE - 1)) as Row[];
-    if (!page.length) return out;
-    out.push(...page);
-    process.stdout.write(`\rLeyendo ${table}: ${out.length}   `);
-  }
-}
-
-/** Agrupa las claves por todas sus columnas menos la última, que va en un `in`. */
-function byPrefix(keys: Row[]): { prefix: [string, unknown][]; col: string; values: unknown[] }[] {
-  const groups = new Map<string, { prefix: [string, unknown][]; col: string; values: unknown[] }>();
-  for (const key of keys) {
-    const entries = Object.entries(key);
-    const [col, value] = entries.pop()!;
-    const id = JSON.stringify(entries);
-    const g = groups.get(id) ?? { prefix: entries, col, values: [] };
-    g.values.push(value);
-    groups.set(id, g);
-  }
-  return [...groups.values()];
-}
-
+const remote = supabaseRemote(supabase, treeId);
 let written = 0;
 let total = 0;
-const progress = (n: number) => process.stdout.write(`\rEscribiendo: ${(written += n)}/${total}   `);
-
+const progress = (n: number): void => {
+  process.stdout.write(`\rEscribiendo: ${(written += n)}/${total}   `);
+};
 const sink: Sink = {
-  async insert(table, rows) {
-    ok(table, await supabase.from(table).insert(rows));
-    progress(rows.length);
-  },
-  async upsert(table, rows, conflict) {
-    ok(table, await supabase.from(table).upsert(rows, { onConflict: conflict.join(',') }));
-    progress(rows.length);
-  },
-  async patch(table, keys, set) {
-    for (const { prefix, col, values } of byPrefix(keys)) {
-      let q = supabase.from(table).update(set);
-      for (const [c, v] of prefix) q = q.eq(c, v as string);
-      ok(table, await q.in(col, values as string[]));
-    }
-    progress(keys.length);
-  },
-  async remove(table, keys) {
-    for (const { prefix, col, values } of byPrefix(keys)) {
-      let q = supabase.from(table).delete();
-      for (const [c, v] of prefix) q = q.eq(c, v as string);
-      ok(table, await q.in(col, values as string[]));
-    }
-    progress(keys.length);
-  },
+  insert: async (table, rows) => (await remote.insert(table, rows), progress(rows.length)),
+  upsert: async (table, rows, conflict) => (await remote.upsert(table, rows, conflict), progress(rows.length)),
+  patch: async (table, keys, set) => (await remote.patch(table, keys, set), progress(keys.length)),
+  remove: async (table, keys) => (await remote.remove(table, keys), progress(keys.length)),
 };
 
 const data = importGedcom(readFileSync(file, 'utf8'));
@@ -110,8 +65,7 @@ const tree = ok('árbol', await supabase.from('trees').select('id,name').eq('id'
 if (!tree) throw new Error(`No veo el árbol ${treeId}: ¿existe y soy su dueño?`);
 console.log(`Árbol: ${tree.name}`);
 
-const existing = {} as Rows;
-for (const t of TABLES) existing[t] = await readAll(t);
+const existing = await remote.readAll((n) => process.stdout.write(`\rLeyendo: ${n} filas   `));
 process.stdout.write('\n');
 
 const plan = planSync(existing, desired);

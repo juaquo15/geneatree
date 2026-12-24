@@ -84,8 +84,17 @@ function keyed(rows: Row[], spec: Spec): Map<string, Row> {
 
 const ids = (rows: Row[]) => new Set(rows.map((r) => r.id as string));
 
-export function planSync(existing: Rows, desired: Rows): Plan {
-  const kept = { persons: ids(desired.persons), families: ids(desired.families) };
+/** Quiénes siguen en el árbol. Con filas parciales hay que indicarlo: `desired` no los trae a todos. */
+export interface Kept {
+  persons: { has(id: string): boolean };
+  families: { has(id: string): boolean };
+}
+
+export function planSync(
+  existing: Rows,
+  desired: Rows,
+  kept: Kept = { persons: ids(desired.persons), families: ids(desired.families) },
+): Plan {
   const plan = {} as Plan;
 
   for (const table of TABLES) {

@@ -6,7 +6,9 @@ import type { TreeData } from '../model/types';
 import { getPerson } from '../model/tree';
 import { applyState, EditTx, invert, restoreDeleted, type Change } from '../model/edit';
 import { safe } from './safe';
-import { loadTrash, loadTree, removeTrash, saveChange, saveTree, type TrashEntry } from './persist';
+import { getMeta, loadTrash, loadTree, removeTrash, saveChange, saveTree, setMeta, type TrashEntry } from './persist';
+import type { OutboxEntry } from '../sync/engine';
+import { downloadGedcom } from './download';
 
 export type View = 'family' | 'pedigree' | 'individual';
 const VIEWS: View[] = ['family', 'pedigree', 'individual'];
@@ -23,7 +25,16 @@ export type Dialog =
   | { type: 'edit-family'; familyId: string }
   | { type: 'search' }
   | { type: 'review-dates' }
-  | { type: 'trash' };
+  | { type: 'trash' }
+  | { type: 'history' }
+  | { type: 'photos' }
+  | { type: 'duplicates' }
+  | { type: 'places' };
+
+export type ReportKind = 'family' | 'ancestors' | 'descendants' | 'person';
+
+/** Días sin guardar una copia, con cambios nuevos, antes de recordarlo. */
+const COPY_DAYS = 7;
 
 const readPref = (key: string) => safe(() => localStorage.getItem(key), null);
 const writePref = (key: string, value: string) => safe(() => localStorage.setItem(key, value), undefined);
@@ -33,6 +44,13 @@ const UNDO_LIMIT = 50;
 class AppState {
   tree = $state.raw<TreeData | undefined>(undefined);
   status = $state<'loading' | 'empty' | 'importing' | 'ready'>('loading');
+  /** Los lectores ven el árbol pero no lo cambian. */
+  readOnly = $state(false);
+  /** Sube al cargar fotos, para que las que están en pantalla se vuelvan a leer. */
+  photosVersion = $state(0);
+  report = $state<ReportKind | undefined>(undefined);
+  /** Hay ediciones que no están en ninguna copia descargada hace más de COPY_DAYS. */
+  copyDue = $state(false);
   error = $state('');
   notice = $state('');
 
@@ -55,6 +73,8 @@ class AppState {
   lastChild = new Map<string, string>();
   private history: string[] = [];
   private pendingSave: Promise<void> = Promise.resolve();
+  /** Con la nube conectada, anota cada edición en la bandeja de salida. */
+  onChange: ((change: Change) => OutboxEntry[]) | undefined;
 
   async init() {
     try {
@@ -63,6 +83,9 @@ class AppState {
       console.info(`[GeneaTree] copia local leída en ${Math.round(performance.now() - t0)} ms`);
       if (t && t.people.size > 0) this.setTree(t);
       else this.status = 'empty';
+      void this.checkCopy();
+      // Pide al navegador que no borre estos datos si falta espacio en el disco.
+      void navigator.storage?.persist?.().catch(() => false);
     } catch (e) {
       this.error = `No se pudo abrir la copia local: ${e}`;
       this.status = 'empty';
@@ -91,18 +114,57 @@ class AppState {
       this.homeId = undefined;
       this.undoStack = [];
       this.setTree(tree);
-      this.saving = true;
       const t0 = performance.now();
-      this.pendingSave = saveTree(tree)
-        .catch((err) => {
-          this.error = `Se importó, pero no se pudo guardar copia local: ${err}`;
-        })
-        .finally(() => {
-          this.saving = false;
-          console.info(`[GeneaTree] copia local guardada en ${Math.round(performance.now() - t0)} ms`);
-        });
+      void this.persist(async () => {
+        await saveTree(tree);
+        await setMeta('copy', undefined);
+        console.info(`[GeneaTree] copia local guardada en ${Math.round(performance.now() - t0)} ms`);
+      });
+      this.copyDue = false;
     };
     worker.postMessage(file);
+  }
+
+  private async checkCopy() {
+    const copy = await getMeta<{ at: number; dirtySince?: number }>('copy').catch(() => undefined);
+    this.copyDue = !!copy?.dirtySince && Date.now() - copy.dirtySince > COPY_DAYS * 86400_000;
+  }
+
+  /** Descarga el GEDCOM completo y recuerda la fecha. */
+  saveCopy() {
+    if (!this.tree) return;
+    downloadGedcom(this.tree);
+    this.copyDue = false;
+    this.persist(() => setMeta('copy', { at: Date.now() }));
+  }
+
+  /** Las escrituras en IndexedDB van en fila: una vieja no debe pisar a una nueva. */
+  persist(write: () => Promise<void>): Promise<void> {
+    this.saving = true;
+    const mine = (this.pendingSave = this.pendingSave
+      .then(write)
+      .catch((err) => {
+        this.error = `No se pudo guardar en este equipo: ${err}`;
+      })
+      .finally(() => {
+        if (this.pendingSave === mine) this.saving = false;
+      }));
+    return mine;
+  }
+
+  /** Muestra un árbol bajado de la nube sin mover a la persona de su lugar. */
+  showTree(t: TreeData) {
+    if (this.status !== 'ready') this.setTree(t);
+    else {
+      this.tree = t;
+      this.keepInView();
+    }
+  }
+
+  /** La sincronización cambió registros de `tree` en su lugar. */
+  refresh() {
+    this.tree = { ...this.tree! };
+    this.keepInView();
   }
 
   private setTree(t: TreeData) {
@@ -119,6 +181,7 @@ class AppState {
   edit<T>(label: string, fn: (tx: EditTx) => T, opts: { trashPersonId?: string } = {}): T {
     const tree = this.tree;
     if (!tree) throw new Error('No hay árbol cargado');
+    if (this.readOnly) throw new Error('Su cuenta es de solo lectura');
     const tx = new EditTx(tree, label);
     const result = fn(tx); // si lanza error, no se aplica nada
     const change = tx.commit();
@@ -131,7 +194,7 @@ class AppState {
   undo() {
     const tree = this.tree;
     const last = this.undoStack.at(-1);
-    if (!tree || !last) return;
+    if (!tree || !last || this.readOnly) return;
     const inverse = invert(last, `Deshacer: ${last.label}`);
     applyState(tree, inverse.after);
     this.undoStack = this.undoStack.slice(0, -1);
@@ -146,8 +209,20 @@ class AppState {
   }
 
   private afterChange(change: Change, trashPersonId?: string) {
+    this.refresh();
+    const trash: TrashEntry | undefined = trashPersonId
+      ? { id: change.id, at: change.at, label: change.label, personId: trashPersonId, change }
+      : undefined;
+    const pending = this.onChange?.(change) ?? [];
+    void this.persist(async () => {
+      await saveChange(change, trash, pending);
+      const copy = await getMeta<{ at: number; dirtySince?: number }>('copy');
+      if (!copy?.dirtySince) await setMeta('copy', { at: copy?.at ?? 0, dirtySince: Date.now() });
+    });
+  }
+
+  private keepInView() {
     const tree = this.tree!;
-    this.tree = { ...tree };
     // Si la persona en pantalla ya no existe, volver a una válida.
     if (!this.primaryId || !tree.people.has(this.primaryId)) {
       this.primaryId = this.history.reverse().find((id) => tree.people.has(id)) ?? this.homeId;
@@ -155,18 +230,6 @@ class AppState {
       if (!this.primaryId || !tree.people.has(this.primaryId)) this.primaryId = tree.people.keys().next().value;
     }
     if (!this.selectedId || !tree.people.has(this.selectedId)) this.selectedId = this.primaryId;
-    const trash: TrashEntry | undefined = trashPersonId
-      ? { id: change.id, at: change.at, label: change.label, personId: trashPersonId, change }
-      : undefined;
-    this.saving = true;
-    this.pendingSave = this.pendingSave
-      .then(() => saveChange(change, trash))
-      .catch((err) => {
-        this.error = `No se pudo guardar el cambio en este equipo: ${err}`;
-      })
-      .finally(() => {
-        this.saving = false;
-      });
   }
 
   trash(): Promise<TrashEntry[]> {

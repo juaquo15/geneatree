@@ -12,6 +12,8 @@ interface ParsedLines {
 
 const LINE_RE = /^\s*(\d+)\s+(?:(@[^@]+@)\s+)?([A-Za-z0-9_]+)(?: (.*))?$/;
 const VTAB = /\v/g;
+/** El estándar llega a 99. Más hondo solo aparece en archivos dañados y agotaría la pila. */
+const MAX_LEVEL = 99;
 
 /**
  * Convierte el texto GEDCOM en registros de nivel 0 con sus hijos.
@@ -33,7 +35,7 @@ export function parseLines(input: string): ParsedLines {
     const raw = lines[i]!;
     if (raw.trim() === '') continue;
     const m = LINE_RE.exec(raw);
-    if (!m) {
+    if (!m || Number(m[1]) > MAX_LEVEL) {
       badLines.push({ line: i + 1, text: raw });
       if (last) last.value += '\n' + raw.replace(VTAB, '\n');
       continue;
