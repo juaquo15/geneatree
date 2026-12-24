@@ -183,6 +183,7 @@ mismos datos; el GEDCOM exportado abre en PAF 5 sin errores.
 | F-41 | Migración idempotente: correrla dos veces no duplica | integración (PGlite) | ✅ |
 | F-50–55 | Reportes, historial, fotos, repetidos, lugares, instalable | e2e | ✅ |
 | F-60–69 | Editores: Esc pregunta, cancelar el selector de fotos no cierra, no se pisa lo llegado de otro equipo ni se pierden eventos sin interpretar; una sola ventana guarda; aviso de versión nueva, copia local bloqueada, Salir con pendientes | e2e | ✅ |
+| F-70 | Al traspasar el árbol, el equipo del dueño anterior sigue recibiendo cambios; el SQL de `docs/SUPABASE.md` se detiene si un correo está mal | e2e + integración (PGlite) | ✅ |
 | P-01 | Archivo real (32k) con CPU ×6 (medidas en H5): abrir supera la meta de 3 s en el equipo actual | e2e local (`GED_PATH`) | 🔶 |
 
 ### Seguridad
@@ -194,13 +195,13 @@ mismos datos; el GEDCOM exportado abre en PAF 5 sin errores.
 | S-03 | Dependencias sin vulnerabilidades altas/críticas | CI (`npm audit`) + Dependabot | ✅ |
 | S-04 | XSS: una nota GEDCOM con `<script>`, `<img onerror>` o `javascript:` se muestra como texto | e2e | ✅ |
 | S-05 | CSP activa: sin scripts inline ni externos; `connect-src` solo a Supabase | e2e | ✅ |
-| S-06 | Usuario anónimo no lee ninguna tabla | integración (PGlite; falta `geneatree-test`) | 🔶 |
-| S-07 | Usuario de otro árbol no lee ni escribe este árbol | integración (PGlite) | 🔶 |
-| S-08 | `viewer` no puede escribir; no ve fechas/lugares/notas de vivos | integración (PGlite) | 🔶 |
-| S-09 | `editor` no puede cambiar roles ni borrar el árbol | integración (PGlite) | 🔶 |
+| S-06 | Usuario anónimo no lee ninguna tabla | integración (PGlite); mismas políticas en Supabase (24 de dic) | ✅ |
+| S-07 | Usuario de otro árbol no lee ni escribe este árbol | integración (PGlite); mismas políticas en Supabase (24 de dic) | ✅ |
+| S-08 | `viewer` no puede escribir; no ve fechas/lugares/notas de vivos | integración (PGlite); mismas políticas en Supabase (24 de dic) | ✅ |
+| S-09 | `editor` no puede cambiar roles ni borrar el árbol | integración (PGlite); mismas políticas en Supabase (24 de dic) | ✅ |
 | S-10 | Registro público deshabilitado | integración | ⬜ |
 | S-11 | Fotos y respaldos: buckets privados, acceso por rol, lector sin fotos de vivos | integración (PGlite; falta en Supabase) | 🔶 |
-| S-12 | `change_log` no editable por usuarios (solo inserción vía trigger) | integración (PGlite) | 🔶 |
+| S-12 | `change_log` no editable por usuarios (solo inserción vía trigger) | integración (PGlite); mismas políticas en Supabase (24 de dic) | ✅ |
 | S-13 | Archivo GEDCOM malicioso (enorme, niveles absurdos, refs circulares) no cuelga la app | unidad | ✅ |
 | S-14 | La clave `service_role` no aparece en el bundle publicado | CI (busca en `dist/`) | ✅ |
 | S-16 | Lo retirado (papelera) no llega a los lectores (`20261224120000_retirados_ocultos.sql`) | integración (PGlite); aplicada en Supabase el 24 de dic | ✅ |
